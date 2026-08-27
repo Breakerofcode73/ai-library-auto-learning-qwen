@@ -1,0 +1,3297 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🧠 Мультичат ИИ v26 — офлайн-библиотека знаний и медиа</title>
+  <style>
+    /* ===== Глобальные переменные ===== */
+    :root {
+      --bg: #0d1117;
+      --panel: #161b22;
+      --panel2: #21262d;
+      --txt: #e6edf3;
+      --mut: #8b949e;
+      --acc: #58a6ff;
+      --good: #3ddc84;
+      --bad: #ff5c5c;
+      --br: #30363d;
+      --radius: 12px;
+      --shadow: 0 8px 24px rgba(0,0,0,0.5);
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: system-ui, 'Segoe UI', Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--txt); height: 100vh; overflow: hidden; }
+    #app { display: flex; height: 100%; }
+
+    /* ===== Боковая панель ===== */
+    .sidebar {
+      width: 280px;
+      min-width: 240px;
+      background: var(--panel);
+      border-right: 1px solid var(--br);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+    .sidebar-header {
+      padding: 14px 16px 8px;
+      border-bottom: 1px solid var(--br);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .sidebar-header h1 {
+      font-size: 18px;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--acc), #f0883e);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .sidebar-header .ver {
+      font-size: 11px;
+      color: var(--mut);
+      font-weight: 400;
+      margin-left: 6px;
+    }
+    .tabs {
+      display: flex;
+      gap: 4px;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--br);
+      flex-wrap: wrap;
+    }
+    .tabs button {
+      flex: 1;
+      background: var(--panel2);
+      border: 1px solid var(--br);
+      color: var(--mut);
+      border-radius: 8px;
+      padding: 6px 4px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: 0.2s;
+      min-width: 50px;
+    }
+    .tabs button.on { color: var(--txt); border-color: var(--acc); background: #1f2937; }
+    .tab-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .tab-content.hidden { display: none; }
+
+    /* ===== Компоненты вкладок ===== */
+    .chat-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1;
+      overflow-y: auto;
+    }
+    .chat-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--panel2);
+      border: 1px solid var(--br);
+      border-radius: 8px;
+      padding: 8px 10px;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .chat-item.on { border-color: var(--acc); }
+    .chat-item span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .chat-item .del { background: none; border: none; color: var(--mut); cursor: pointer; font-size: 14px; }
+    .btn-wide {
+      background: var(--acc);
+      border: none;
+      color: #0d1117;
+      font-weight: 700;
+      border-radius: 8px;
+      padding: 9px;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .btn-wide:hover { filter: brightness(1.1); }
+
+    .row { display: flex; gap: 6px; align-items: center; }
+    .row input, .row textarea { flex: 1; }
+    input, textarea, button {
+      background: var(--panel2);
+      border: 1px solid var(--br);
+      color: var(--txt);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font: inherit;
+      outline: none;
+    }
+    input:focus, textarea:focus { border-color: var(--acc); }
+    button { cursor: pointer; transition: 0.2s; }
+    button:hover { border-color: var(--acc); }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      background: var(--panel2);
+      border: 1px solid var(--br);
+      border-radius: 20px;
+      padding: 4px 10px;
+      font-size: 12px;
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .chip b { cursor: pointer; color: var(--bad); font-weight: 700; }
+
+    .hint { color: var(--mut); font-size: 11px; line-height: 1.4; }
+    h3 { margin: 8px 0 4px; font-size: 12px; color: var(--mut); text-transform: uppercase; letter-spacing: 0.06em; }
+
+    /* ===== Основная область ===== */
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    #topbar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--br);
+      background: var(--panel);
+      flex-shrink: 0;
+    }
+    #topbar .chat-name { font-weight: 600; font-size: 16px; }
+    #topbar .net-stat { font-size: 12px; color: var(--mut); margin-left: auto; }
+
+    #messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      scroll-behavior: smooth;
+    }
+    .msg {
+      max-width: 80%;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .msg.user { align-self: flex-end; align-items: flex-end; }
+    .bubble {
+      background: var(--panel2);
+      border: 1px solid var(--br);
+      border-radius: 12px;
+      padding: 10px 14px;
+      white-space: pre-wrap;
+      line-height: 1.45;
+      font-size: 14px;
+      word-break: break-word;
+    }
+    .msg.user .bubble { background: #1f6feb; border-color: #1f6feb; color: #fff; }
+    .msg .time { font-size: 10px; opacity: 0.5; margin-top: 4px; display: block; }
+
+    /* Анимация печати */
+    .bubble .cursor {
+      display: inline-block;
+      width: 2px;
+      height: 1em;
+      background: var(--txt);
+      animation: blink 0.8s infinite;
+      vertical-align: text-bottom;
+      margin-left: 2px;
+    }
+    @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+
+    .quick-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 6px 20px 0;
+      background: var(--bg);
+    }
+    .quick-actions button {
+      font-size: 12px;
+      padding: 4px 12px;
+      border-color: var(--acc);
+      color: var(--acc);
+      background: transparent;
+      border-radius: 20px;
+    }
+    .quick-actions button:hover { background: var(--panel2); }
+
+    #inputRow {
+      display: flex;
+      gap: 8px;
+      padding: 10px 16px 14px;
+      border-top: 1px solid var(--br);
+      background: var(--panel);
+      flex-shrink: 0;
+    }
+    #inp { flex: 1; resize: none; min-height: 44px; max-height: 120px; }
+    .ibtn { font-size: 20px; padding: 6px 10px; background: transparent; border: none; cursor: pointer; }
+    .ibtn:hover { background: var(--panel2); border-radius: 8px; }
+
+    /* ===== Прогресс-бар ===== */
+    .progress-bar {
+      width: 100%;
+      height: 4px;
+      background: var(--br);
+      border-radius: 2px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+    .progress-bar-inner {
+      height: 100%;
+      background: linear-gradient(90deg, var(--acc), #f0883e);
+      width: 0%;
+      transition: width 0.3s;
+    }
+
+    /* ===== Картинки в чате ===== */
+    .bubble .msg-images { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+    .bubble .msg-images img { max-width: 220px; max-height: 220px; border-radius: 8px; cursor: pointer; display: block; border: 1px solid rgba(255,255,255,0.15); }
+    .bubble .msg-caption { white-space: pre-wrap; }
+
+    /* ===== Группы ===== */
+    .group-card { background: var(--panel2); border: 1px solid var(--br); border-radius: 8px; padding: 8px 10px; display: flex; align-items: center; gap: 8px; }
+    .group-card .cnt { color: var(--mut); font-size: 12px; }
+    .group-badge { display: inline-block; font-size: 11px; color: var(--acc); background: rgba(88,166,255,0.12); border-radius: 10px; padding: 1px 8px; margin-left: 6px; }
+
+    /* ===== Офлайн-лента ===== */
+    .post-card { background: var(--panel2); border: 1px solid var(--br); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+    .post-head { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+    .post-head .author { font-weight: 700; }
+    .post-head .meta { color: var(--mut); font-size: 11px; margin-left: auto; text-align: right; }
+    .post-text { white-space: pre-wrap; font-size: 13px; line-height: 1.4; }
+    .post-imgs { display: flex; flex-wrap: wrap; gap: 6px; }
+    .post-imgs img { width: 110px; height: 110px; object-fit: cover; border-radius: 8px; cursor: pointer; }
+    .post-foot { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--mut); }
+    .post-foot a { color: var(--acc); }
+    .post-foot button { margin-left: auto; }
+
+    /* ===== Медиа ===== */
+    @media (max-width: 700px) {
+      .sidebar { width: 100%; max-height: 200px; border-right: none; border-bottom: 1px solid var(--br); }
+      #app { flex-direction: column; }
+      .tab-content { max-height: 120px; }
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+  <!-- ====== Боковая панель ====== -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <h1>🧠 Мультичат <span class="ver">v26</span></h1>
+      <span id="storageBadge" style="font-size:12px; background:var(--panel2); padding:2px 8px; border-radius:12px;">💾</span>
+    </div>
+    <div class="tabs" id="tabHeaders">
+      <button data-tab="chats" class="on">💬 Чаты</button>
+      <button data-tab="kb">📚 База</button>
+      <button data-tab="groups">🗂 Группы</button>
+      <button data-tab="memes">🖼 Мемы</button>
+      <button data-tab="feed">📱 Лента</button>
+      <button data-tab="ethics">🧭 Этика</button>
+      <button data-tab="topics">🛡 Темы</button>
+      <button data-tab="net">🔌 Сеть</button>
+    </div>
+
+    <!-- Вкладка: Чаты -->
+    <div id="tab-chats" class="tab-content">
+      <div class="chat-list" id="chatList"></div>
+      <button id="newChatBtn" class="btn-wide">＋ Новый чат</button>
+    </div>
+
+    <!-- Вкладка: База знаний -->
+    <div id="tab-kb" class="tab-content hidden">
+      <input id="kbSearch" placeholder="Поиск по базе…" />
+      <select id="kbGroupFilter"><option value="">🗂 Все группы</option></select>
+      <div id="kbList" style="display:flex;flex-direction:column;gap:6px;"></div>
+      <div class="row" style="margin-top:4px;">
+        <button id="expBtn">📤 Экспорт</button>
+        <button id="impBtn">📥 Импорт</button>
+        <input type="file" id="impFile" accept=".json" hidden />
+        <button id="resetBtn">🗑 Сброс</button>
+      </div>
+      <label class="hint row" style="gap:4px;margin-top:4px;"><input type="checkbox" id="autoStudyChk" style="flex:0;" /> 🧠 Само пополнять базу в фоне</label>
+      <button id="studyNowBtn">🔄 Пополнить базу сейчас</button>
+      <p class="hint">Каждый факт хранит provenance: источник, дата, доверие, и может быть привязан к группе (🗂 Группы).</p>
+    </div>
+
+    <!-- Вкладка: Группы знаний -->
+    <div id="tab-groups" class="tab-content hidden">
+      <div class="row"><input id="groupIn" placeholder="Название новой группы…" /><button id="groupAdd">＋</button></div>
+      <div id="groupList" style="display:flex;flex-direction:column;gap:6px;"></div>
+      <p class="hint">Группа — это тематическая папка знаний (например «Работа», «Рецепты», «Курс английского»). Скажи в чате «в группе Работа: …», чтобы бот искал только там, или «активируй группу Работа», чтобы закрепить её на весь чат.</p>
+    </div>
+
+    <!-- Вкладка: Мемы / картинки -->
+    <div id="tab-memes" class="tab-content hidden">
+      <input id="memeSearch" placeholder="Поиск по жанру или тексту…" />
+      <div id="memeList" style="display:flex;flex-direction:column;gap:8px;"></div>
+      <p class="hint">Жанр определяется эвристически по OCR-тексту картинки — это приближённая оценка, не точное распознавание содержимого. Нажми на карточку, чтобы отправить эту картинку в чат.</p>
+    </div>
+
+    <!-- Вкладка: Офлайн-лента (соцсеть) -->
+    <div id="tab-feed" class="tab-content hidden">
+      <button id="postAddBtn" class="btn-wide">＋ Сохранить пост</button>
+      <div id="postForm" class="hidden" style="display:flex;flex-direction:column;gap:6px;background:var(--panel2);border:1px solid var(--br);border-radius:8px;padding:8px;">
+        <input id="postAuthor" placeholder="Автор / канал (напр. @nature_daily)" />
+        <input id="postPlatform" placeholder="Платформа (Instagram, Telegram, X…)" />
+        <textarea id="postText" placeholder="Текст поста…" rows="3"></textarea>
+        <input id="postUrl" placeholder="Ссылка на оригинал (необязательно)" />
+        <label class="ibtn" style="border:1px dashed var(--br);border-radius:8px;text-align:center;">🖼 Прикрепить картинки<input type="file" id="postImgFile" accept="image/*" multiple hidden /></label>
+        <div id="postImgPreview" class="row" style="flex-wrap:wrap;"></div>
+        <div class="row"><button id="postSaveBtn" class="btn-wide">💾 Сохранить в ленту</button><button id="postCancelBtn">Отмена</button></div>
+      </div>
+      <input id="feedSearch" placeholder="Поиск по ленте: автор, текст, тег…" />
+      <select id="feedGroupFilter"><option value="">🗂 Все группы</option></select>
+      <div id="feedList" style="display:flex;flex-direction:column;gap:10px;"></div>
+      <p class="hint">Лента — офлайн-копия постов из соцсетей: вставь текст (и картинки), укажи автора и ссылку — всё останется доступно без интернета и будет искаться вместе с базой знаний.</p>
+    </div>
+
+    <!-- Вкладка: Этика -->
+    <div id="tab-ethics" class="tab-content hidden">
+      <div class="row">
+        <input id="ethIn" placeholder="Тема, напр. «спам»" />
+        <button id="ethGood">👍</button>
+        <button id="ethBad">👎</button>
+      </div>
+      <div id="ethList" style="display:flex;flex-direction:column;gap:6px;"></div>
+      <p class="hint">Скажи в чате: «спам — это плохо», «помощь — это хорошо». Бот учтёт это при изучении.</p>
+    </div>
+
+    <!-- Вкладка: Темы -->
+    <div id="tab-topics" class="tab-content hidden">
+      <h3>✅ Разрешено изучать</h3>
+      <div id="allowList" class="chips"></div>
+      <div class="row"><input id="allowIn" placeholder="Тема…" /><button id="allowAdd">＋</button></div>
+      <h3>⛔ Запрещено изучать</h3>
+      <div id="forbidList" class="chips"></div>
+      <div class="row"><input id="forbidIn" placeholder="Тема…" /><button id="forbidAdd">＋</button></div>
+      <label class="hint row" style="gap:4px;"><input type="checkbox" id="askNew" style="flex:0;" /> Спрашивать разрешение на новые темы</label>
+    </div>
+
+    <!-- Вкладка: Сеть / прокси -->
+    <div id="tab-net" class="tab-content hidden">
+      <p class="hint">Браузер не может напрямую читать чужие сайты (CORS) — бот ходит через публичные прокси-релеи. Здесь видно, какие сейчас работают, и можно подключить свой собственный (например, крошечный Cloudflare Worker) для надёжности и приватности.</p>
+      <button id="proxyTestBtn">🔎 Проверить все прокси</button>
+      <div id="proxyStatusList" style="display:flex;flex-direction:column;gap:4px;margin-top:6px;"></div>
+      <div class="row" style="margin-top:8px;">
+        <input id="customProxyIn" placeholder="Свой прокси: https://my-proxy.workers.dev/?url={url}" />
+        <button id="customProxySave">💾</button>
+      </div>
+      <p class="hint">Шаблон: <code>{url}</code> — адрес будет закодирован (encodeURIComponent), <code>{raw}</code> — вставлен как есть (для прокси вида «proxy/https://site.com»). Оставь пустым, чтобы пользоваться только общими прокси.</p>
+      <p class="hint">Команды в чате: «найди на сайте example.com: запрос» — точечный поиск по одному сайту; просто вставь ссылку — бот загрузит страницу целиком и добавит в базу.</p>
+    </div>
+  </aside>
+
+  <!-- ====== Основная область ====== -->
+  <main class="main">
+    <div id="topbar">
+      <span class="chat-name" id="chatName">Чат</span>
+      <span class="net-stat" id="netStat">⚪ офлайн</span>
+      <span id="moodBadge" style="font-size:20px; cursor:pointer;" title="Настроение бота">😊</span>
+    </div>
+    <div id="messages"></div>
+    <div class="quick-actions" id="quickActions"></div>
+    <form id="inputRow">
+      <label class="ibtn" title="Прикрепить новую картинку (EXIF + OCR)">🖼<input type="file" id="imgFile" accept="image/*" hidden /></label>
+      <button type="button" class="ibtn" id="attachLibBtn" title="Прикрепить картинку из библиотеки">📎</button>
+      <textarea id="inp" placeholder="Спроси, дай ссылку 🌐 или научи…" rows="1"></textarea>
+      <button class="ibtn" type="submit" title="Отправить">➤</button>
+    </form>
+  </main>
+</div>
+
+<!-- Оверлей выбора картинки из библиотеки -->
+<div id="attachOverlay" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,0.6);display:none;align-items:center;justify-content:center;z-index:50;">
+  <div style="background:var(--panel);border:1px solid var(--br);border-radius:12px;padding:14px;width:min(480px,90vw);max-height:70vh;display:flex;flex-direction:column;gap:8px;">
+    <div class="row"><b style="flex:1;">📎 Выбери картинку из библиотеки</b><button id="attachCloseBtn">✖</button></div>
+    <input id="attachSearch" placeholder="Поиск…" />
+    <div id="attachGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:6px;overflow-y:auto;"></div>
+  </div>
+</div>
+
+<script>
+  'use strict';
+
+  // ========================================================================
+  // 1.  ХРАНИЛИЩЕ (адаптер)
+  // ========================================================================
+  class StorageAdapter {
+    constructor(dbName) { this.dbName = dbName; this.level = 'memory'; this.data = {}; this.quota = false; }
+    async init() {
+      try { await this._testIDB(); this.level = 'indexeddb'; return 'indexeddb'; } catch(_) {}
+      try { this._testLS(); this.level = 'localstorage'; return 'localstorage'; } catch(_) {}
+      try { this._testSS(); this.level = 'sessionstorage'; return 'sessionstorage'; } catch(_) {}
+      this.level = 'memory'; return 'memory';
+    }
+    _testIDB() { return new Promise((res, rej) => { const t=setTimeout(()=>rej(0),1500); const r=indexedDB.open('__test__',1); r.onsuccess=()=>{clearTimeout(t);indexedDB.deleteDatabase('__test__');res();}; r.onerror=()=>{clearTimeout(t);rej(r.error);}; }); }
+    _testLS() { const k='__t'+Date.now(); localStorage.setItem(k,'1'); localStorage.removeItem(k); }
+    _testSS() { const k='__t'+Date.now(); sessionStorage.setItem(k,'1'); sessionStorage.removeItem(k); }
+    getStore() { return this.level==='localstorage'?localStorage:this.level==='sessionstorage'?sessionStorage:null; }
+    key(s) { return `db_${this.dbName}_${s}`; }
+    async getAll(s) {
+      if (this.level==='memory') return this.data[s]||[];
+      const st=this.getStore(); if(!st) return [];
+      try { return JSON.parse(st.getItem(this.key(s))||'[]'); } catch(e){ return []; }
+    }
+    async put(s, obj) {
+      if (this.level==='memory') { if(!this.data[s]) this.data[s]=[]; const arr=this.data[s]; const i=arr.findIndex(x=>x.id===obj.id); if(i>=0) arr[i]=obj; else arr.push(obj); return obj.id; }
+      const st=this.getStore(); if(!st) return obj.id;
+      const arr=await this.getAll(s); const i=arr.findIndex(x=>x.id===obj.id); if(i>=0) arr[i]=obj; else arr.push(obj);
+      try { st.setItem(this.key(s), JSON.stringify(arr)); } catch(e){ this.quota=true; }
+      return obj.id;
+    }
+    async delete(s, id) {
+      if (this.level==='memory') { this.data[s]=(this.data[s]||[]).filter(x=>x.id!==id); return; }
+      const arr=(await this.getAll(s)).filter(x=>x.id!==id);
+      const st=this.getStore(); if(st) try { st.setItem(this.key(s), JSON.stringify(arr)); } catch(_) {}
+    }
+    getInfo() { return { level:this.level, quota:this.quota }; }
+  }
+
+  // ========================================================================
+  // 2.  БАЗА ДАННЫХ (обёртка)
+  // ========================================================================
+  class DBManager {
+    constructor(dbName, ver, stores) {
+      this.dbName=dbName; this.ver=ver; this.stores=stores;
+      this.adapter=new StorageAdapter(dbName); this.db=null;
+    }
+    async init() {
+      const level=await this.adapter.init();
+      if(level==='indexeddb') {
+        try { await this._initIDB(); return 'indexeddb'; } catch(e){ return level; }
+      }
+      return level;
+    }
+    _initIDB() {
+      return new Promise((res, rej) => {
+        const req=indexedDB.open(this.dbName, this.ver);
+        const t=setTimeout(()=>rej(0),3000);
+        req.onupgradeneeded=(ev)=>{
+          const db=ev.target.result;
+          for(const [name, cfg] of Object.entries(this.stores)) {
+            if(!db.objectStoreNames.contains(name)) {
+              const st=db.createObjectStore(name, { keyPath: cfg.keyPath||'id', autoIncrement: cfg.autoIncrement||false });
+              if(cfg.indexes) cfg.indexes.forEach(idx=>st.createIndex(idx.name, idx.keyPath, {}));
+            }
+          }
+        };
+        req.onsuccess=(ev)=>{ clearTimeout(t); this.db=ev.target.result; res(); };
+        req.onerror=()=>{ clearTimeout(t); rej(req.error); };
+      });
+    }
+    async getAll(s) {
+      if(this.adapter.level!=='indexeddb'||!this.db) return this.adapter.getAll(s);
+      return new Promise((res, rej)=>{ const r=this.db.transaction(s,'readonly').objectStore(s).getAll(); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); });
+    }
+    async put(s, obj) {
+      if(this.adapter.level!=='indexeddb'||!this.db) return this.adapter.put(s, obj);
+      return new Promise((res, rej)=>{ const r=this.db.transaction(s,'readwrite').objectStore(s).put(obj); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); });
+    }
+    async delete(s, id) {
+      if(this.adapter.level!=='indexeddb'||!this.db) return this.adapter.delete(s, id);
+      return new Promise((res, rej)=>{ const r=this.db.transaction(s,'readwrite').objectStore(s).delete(id); r.onsuccess=()=>res(); r.onerror=()=>rej(r.error); });
+    }
+    getInfo() { return this.adapter.getInfo(); }
+  }
+
+  // ========================================================================
+  // 3.  УТИЛИТЫ
+  // ========================================================================
+  const STOP=new Set('и в во не что он на я с со как а то все она так его но да ты к у же вы за бы по только ее мне было вот от меня еще нет о из ему теперь когда даже ну вдруг ли если уже или ни быть был него до вас опять уж вам ведь там потом себя ничего ей может они тут где есть надо ней для мы тебя их чем была сам чтоб без будто чего раз тоже себе под будет ж тогда кто этот того потому этого какой совсем ним здесь этом один почти мой тем чтобы нее сейчас были куда зачем всех никогда можно при наконец два об другой хоть после над больше тот через эти нас про всего них какая много разве эту моя впрочем хорошо своей этой перед иногда лучше чуть том нельзя такой им более всегда конечно всю между'.split(' '));
+  const norm=s=>(s||'').toLowerCase().replace(/ё/g,'е').replace(/[^a-zа-я0-9\s]/gi,' ').replace(/\s+/g,' ').trim();
+  const toks=t=>norm(t).split(' ').filter(w=>w.length>2&&!STOP.has(w));
+  function stemRu(w) {
+    const e=['ами','ями','иями','ою','ею','ую','юю','ая','яя','ое','ее','ие','ые','ый','ой','ий','ого','его','ому','ему','им','ым','ом','ем','ах','ях','ов','ев','ей','ь','и','ы','а','я','е','о','у','ю'];
+    let s=w.toLowerCase();
+    for(const x of e) if(s.endsWith(x)) { s=s.slice(0,-x.length); break; }
+    return s.length<2?w.toLowerCase():s;
+  }
+  function tokenize(text) {
+    const words=text.toLowerCase().match(/[а-яёa-z0-9]{2,}/g)||[];
+    const set=new Set();
+    for(const w of words) { const cl=w.replace(/[^а-яёa-z]/gi,'').toLowerCase(); if(cl.length>=2) set.add(stemRu(cl)); }
+    return set;
+  }
+  
+  // Функция для проверки схожести слов (основы)
+  function wordsMatch(w1, w2) {
+    const s1 = stemRu(w1.toLowerCase());
+    const s2 = stemRu(w2.toLowerCase());
+    if (s1 === s2) return true;
+    
+    // Проверяем совпадение основ (первые несколько символов)
+    const minLen = Math.min(s1.length, s2.length);
+    if (minLen >= 4 && s1.substring(0, minLen - 1) === s2.substring(0, minLen - 1)) {
+      return true;
+    }
+    return false;
+  }
+  // Вопросительные/служебные слова — единый список, используется и в поиске по базе,
+  // и в автопоиске, чтобы не путать "смысловые" слова запроса со служебными.
+  const QUESTION_WORDS = new Set(['что','такое','кто','это','какой','как','где','когда','почему','зачем','который','какая','какое','которые','ли','чем','чему']);
+  const QUESTION_STEMS = new Set(Array.from(QUESTION_WORDS).map(w => stemRu(w)));
+  // Разговорные слова-паразиты/вежливые обращения, которые часто окружают
+  // реальный вопрос в длинных фразах ("скажи пожалуйста, можешь объяснить...")
+  // и раньше засоряли поисковый запрос, вытесняя из первых 3-6 слов саму суть вопроса.
+  const FILLER_WORDS = new Set(['скажи','скажите','пожалуйста','можешь','можете','объясни','объясните','объяснить',
+    'расскажи','расскажите','подробно','вкратце','хочу','хотел','хотела','хотели','знаешь','знаете','слушай',
+    'слушайте','кстати','вообще','короче','просто','кажется','наверное','думаю','думаешь','надо','нужно',
+    'давай','типа','короч','плиз','плз']);
+  const FILLER_STEMS = new Set(Array.from(FILLER_WORDS).map(w => stemRu(w)));
+  // Извлекает содержательные слова запроса: убирает вопросительные и слова-паразиты;
+  // если слов всё ещё много (длинный вопрос), оставляет самые длинные/специфичные —
+  // именно они обычно и есть предмет вопроса, а не глаголы-обращения вроде "объясни".
+  function contentTerms(query, max = 6) {
+    let words = toks(query).filter(w => !QUESTION_WORDS.has(w) && !FILLER_WORDS.has(w));
+    if (words.length > max) {
+      const keep = new Set(words.slice().sort((a, b) => b.length - a.length).slice(0, max));
+      words = words.filter(w => keep.has(w));
+    }
+    return words;
+  }
+
+  function summarize(text, n=3) {
+    const sents=(text.replace(/\s+/g,' ').match(/[^.!?]+[.!?]*/g)||[text]);
+    const freq={}; toks(text).forEach(w=>freq[w]=(freq[w]||0)+1);
+    return sents.map((x,i)=>({i, sc:toks(x).reduce((a,w)=>a+(freq[w]||0),0)/(x.length+1)*100}))
+      .sort((a,b)=>b.sc-a.sc).slice(0,n).sort((a,b)=>a.i-b.i).map(x=>sents[x.i].trim()).join(' ');
+  }
+  function topKW(text, n=5) { const f={}; toks(text).forEach(w=>f[w]=(f[w]||0)+1); return Object.entries(f).sort((a,b)=>b[1]-a[1]).slice(0,n).map(x=>x[0]); }
+
+  // --- Жанровый классификатор для картинок/мемов (по ключевым словам, эвристика) ---
+  const GENRE_KEYWORDS = {
+    'юмор/мем': ['мем','лол','ору','кринж','смешно','юмор','прикол','ахах','рофл','ржу','баян'],
+    'аниме': ['аниме','манга','тян','сенпай','кун','вайфу'],
+    'политика': ['президент','выборы','правительств','закон','санкци','политик','депутат'],
+    'кино/сериалы': ['фильм','сериал','актёр','актер','режиссёр','режиссер','сцена','кино'],
+    'музыка': ['песня','альбом','трек','музыка','концерт','клип'],
+    'спорт': ['матч','гол','чемпионат','команда','спорт','турнир'],
+    'наука/технологии': ['технолог','наука','исследован','код','программ','нейросеть','ии '],
+    'мотивация': ['мотивац','успех','цель','достиж','вдохнов'],
+    'грусть/меланхолия': ['грустно','тоска','депресс','одиноч','плохо мне','боль'],
+    'отношения': ['любов','отношени','парень','девушка','свидание'],
+    'животные': ['кот','кошка','собака','пёс','пес','животн'],
+    'еда': ['еда','рецепт','вкусно','готов']
+  };
+  function classifyGenre(text) {
+    const t = norm(text);
+    if (!t) return [];
+    const scores = [];
+    for (const [genre, kws] of Object.entries(GENRE_KEYWORDS)) {
+      let sc = 0;
+      for (const kw of kws) if (t.includes(kw)) sc++;
+      if (sc) scores.push([genre, sc]);
+    }
+    return scores.sort((a, b) => b[1] - a[1]).slice(0, 2).map(s => s[0]);
+  }
+
+  // --- Извлечение "разговорных" фраз со страницы (для стиля ответов) ---
+  function extractPhrases(text, n = 5) {
+    const clean = (text || '').replace(/\s+/g, ' ').trim();
+    const sentences = clean.match(/[^.!?\n]{15,140}[.!?]/g) || [];
+    const conversational = sentences.filter(s => /[!?]|говор|кажет|вообще|короче|блин|честно|думаю|наверное/i.test(s));
+    const pool = (conversational.length ? conversational : sentences).map(s => s.trim());
+    const picked = [];
+    const used = new Set();
+    while (picked.length < n && used.size < pool.length) {
+      const idx = Math.floor(Math.random() * pool.length);
+      if (used.has(idx)) continue;
+      used.add(idx);
+      const s = pool[idx];
+      if (s && s.length > 10 && !picked.includes(s)) picked.push(s);
+    }
+    return picked;
+  }
+
+  // --- Классификатор предметной области (для структурирования базы знаний) ---
+  // --- Языки для модуля перевода ---
+  const LANG_MAP = {
+    'русский':'ru', 'русск':'ru', 'ru':'ru',
+    'английский':'en', 'англ':'en', 'en':'en',
+    'испанский':'es', 'исп':'es', 'es':'es',
+    'французский':'fr', 'фр':'fr', 'fr':'fr',
+    'немецкий':'de', 'нем':'de', 'de':'de',
+    'итальянский':'it', 'ит':'it', 'it':'it',
+    'китайский':'zh', 'кит':'zh', 'zh':'zh',
+    'японский':'ja', 'яп':'ja', 'ja':'ja',
+    'корейский':'ko', 'кор':'ko', 'ko':'ko',
+    'турецкий':'tr', 'тур':'tr', 'tr':'tr',
+    'украинский':'uk', 'укр':'uk', 'uk':'uk',
+    'польский':'pl', 'пол':'pl', 'pl':'pl',
+    'португальский':'pt', 'порт':'pt', 'pt':'pt',
+    'арабский':'ar', 'ар':'ar', 'ar':'ar',
+    'нидерландский':'nl', 'голландский':'nl', 'nl':'nl',
+    'чешский':'cs', 'cs':'cs',
+    'греческий':'el', 'el':'el',
+    'иврит':'he', 'he':'he',
+    'хинди':'hi', 'hi':'hi',
+    'шведский':'sv', 'sv':'sv',
+    'финский':'fi', 'fi':'fi'
+  };
+  const LANG_NAMES = { ru:'русский', en:'английский', es:'испанский', fr:'французский', de:'немецкий', it:'итальянский', zh:'китайский', ja:'японский', ko:'корейский', tr:'турецкий', uk:'украинский', pl:'польский', pt:'португальский', ar:'арабский', nl:'нидерландский', cs:'чешский', el:'греческий', he:'иврит', hi:'хинди', sv:'шведский', fi:'финский' };
+  function langCode(name) {
+    if (!name) return null;
+    const n = name.trim().toLowerCase();
+    if (LANG_MAP[n]) return LANG_MAP[n];
+    for (const key in LANG_MAP) if (n.startsWith(key)) return LANG_MAP[key];
+    return null;
+  }
+
+  const DOMAIN_KEYWORDS = {
+    'наука': ['наука','исследован','учён','физик','химия','биолог','эксперимент','теори'],
+    'технологии/IT': ['технолог','программ','код','софт','компьютер','нейросеть','алгоритм','приложени'],
+    'история': ['истори','век','эпох','войн','император','древн','цивилизац'],
+    'география': ['страна','город','континент','океан','гор','река','столиц'],
+    'астрономия': ['планет','звезд','галактик','космос','орбит','вселенн','затмени'],
+    'экономика': ['экономик','рынок','валют','инфляц','бизнес','компани','инвестиц'],
+    'культура/искусство': ['искусств','картин','музе','литератур','театр','поэт'],
+    'спорт': ['спорт','матч','чемпионат','турнир','атлет'],
+    'здоровье/медицина': ['здоровь','болезн','лечени','врач','медицин','организм'],
+    'общество/политика': ['общество','политик','закон','правительств','социальн']
+  };
+  function classifyTopic(text) {
+    const t = norm(text);
+    if (!t) return 'общее';
+    const scores = Object.entries(DOMAIN_KEYWORDS).map(([domain, kws]) => [domain, kws.reduce((n, kw) => n + (t.includes(kw) ? 1 : 0), 0)]);
+    scores.sort((a, b) => b[1] - a[1]);
+    return scores[0][1] > 0 ? scores[0][0] : 'общее';
+  }
+
+  // --- Очистка переписки от личных данных перед сохранением (не храним юзернеймы/упоминания) ---
+  function scrubChatText(text) {
+    return (text || '')
+      .replace(/@[a-zа-я0-9_]+/gi, '')
+      .replace(/^[^\n:]{2,30}:\s*/gm, '') // убираем префиксы вида "Имя: "
+      .replace(/https?:\/\/\S+/g, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+  }
+
+  // ========================================================================
+  // 4.  ВСТРОЕННАЯ БАЗА ЗНАНИЙ (с meanings)
+  // ========================================================================
+  const BUILTIN_KNOWLEDGE = [
+    { id:'hello', term:'привет', category:'приветствия', meanings:[{id:'m1', label:'приветствие', text:'Привет! 👋', tags:['приветствие']}] },
+    { id:'hi', term:'здравствуйте', category:'приветствия', meanings:[{id:'m1', label:'приветствие', text:'Здравствуйте!', tags:['приветствие']}] },
+    { id:'good_morning', term:'доброе утро', category:'приветствия', meanings:[{id:'m1', label:'приветствие', text:'Доброе утро! ☀️', tags:['приветствие']}] },
+    { id:'good_day', term:'добрый день', category:'приветствия', meanings:[{id:'m1', label:'приветствие', text:'Добрый день!', tags:['приветствие']}] },
+    { id:'good_evening', term:'добрый вечер', category:'приветствия', meanings:[{id:'m1', label:'приветствие', text:'Добрый вечер! 🌆', tags:['приветствие']}] },
+    { id:'bye', term:'пока', category:'прощания', meanings:[{id:'m1', label:'прощание', text:'Пока!', tags:['прощание']}] },
+    { id:'goodbye', term:'до свидания', category:'прощания', meanings:[{id:'m1', label:'прощание', text:'До свидания!', tags:['прощание']}] },
+    { id:'thanks', term:'спасибо', category:'благодарности', meanings:[{id:'m1', label:'благодарность', text:'Пожалуйста!', tags:['благодарность']}] },
+    { id:'who_are_you', term:'кто ты', category:'о боте', meanings:[{id:'m1', label:'о боте', text:'Я — Мультичат ИИ v26, автономно обучающийся бот с группами знаний, галереей и офлайн-лентой. Умею уточнять смысл слов, проверять твои знания и замечать противоречия в своей базе. 🤖', tags:['бот']}] },
+    { id:'what_can_you_do', term:'что ты умеешь', category:'о боте', meanings:[{id:'m1', label:'о боте', text:'Умею искать информацию в интернете, анализировать картинки, читать ссылки, запоминать факты. Скажи "помощь"!', tags:['возможности']}] },
+    { id:'gravity', term:'гравитация', category:'наука', meanings:[{id:'m1', label:'физика', text:'🌍 Гравитация — сила притяжения между объектами с массой. Чем больше масса, тем сильнее притяжение.', tags:['физика']}] },
+    { id:'atom', term:'атом', category:'наука', meanings:[{id:'m1', label:'физика', text:'⚛️ Атом — мельчайшая частица элемента, состоящая из ядра (протоны+нейтроны) и электронов.', tags:['физика']}] },
+    { id:'dna', term:'днк', category:'наука', meanings:[{id:'m1', label:'биология', text:'🧬 ДНК — молекула, хранящая генетическую информацию. Двойная спираль!', tags:['биология']}] },
+    { id:'planets', term:'планеты солнечной системы', category:'космос', meanings:[{id:'m1', label:'астрономия', text:'🪐 8 планет: Меркурий, Венера, Земля, Марс, Юпитер, Сатурн, Уран, Нептун.', tags:['астрономия']}] },
+    { id:'sun', term:'солнце', category:'космос', meanings:[{id:'m1', label:'астрономия', text:'☀️ Солнце — звезда, жёлтый карлик. Температура ядра: 15 млн °C!', tags:['астрономия']}] },
+    { id:'moscow', term:'столица россии', category:'география', meanings:[{id:'m1', label:'география', text:'🏛️ Москва. Население: ~13 млн человек.', tags:['география']}] },
+    { id:'london', term:'столица великобритании', category:'география', meanings:[{id:'m1', label:'география', text:'🎡 Лондон. Население: ~9 млн.', tags:['география']}] },
+    { id:'pi', term:'число пи', category:'математика', meanings:[{id:'m1', label:'математика', text:'🥧 π ≈ 3,14159 — отношение длины окружности к диаметру.', tags:['математика']}] },
+    { id:'internet', term:'интернет', category:'технологии', meanings:[{id:'m1', label:'технологии', text:'🌐 Интернет — глобальная сеть компьютеров. Создан в 1969 году (ARPANET).', tags:['технологии']}] },
+    { id:'ai', term:'ии', category:'технологии', meanings:[{id:'m1', label:'технологии', text:'🤖 ИИ — способность машин имитировать мышление.', tags:['технологии']}] },
+    { id:'cheetah', term:'самое быстрое животное', category:'животные', meanings:[{id:'m1', label:'зоология', text:'🦅 Сапсан — 389 км/ч в пикировании! Гепард на земле: 120 км/ч.', tags:['зоология']}] },
+    { id:'blue_whale', term:'самое большое животное', category:'животные', meanings:[{id:'m1', label:'зоология', text:'🐋 Синий кит: до 33 м и 150 т. Сердце размером с машину!', tags:['зоология']}] },
+    { id:'pizza', term:'пицца', category:'еда', meanings:[{id:'m1', label:'кулинария', text:'🍕 Пицца — итальянское блюдо: тесто, соус, начинка. Родина — Неаполь!', tags:['кулинария']}] },
+    { id:'chocolate', term:'шоколад', category:'еда', meanings:[{id:'m1', label:'кулинария', text:'🍫 Шоколад — из какао-бобов. Ацтеки считали его напитком богов!', tags:['кулинария']}] },
+    { id:'football', term:'футбол', category:'спорт', meanings:[{id:'m1', label:'спорт', text:'⚽ Футбол — самый популярный спорт в мире. 2 команды по 11 игроков.', tags:['спорт']}] },
+    { id:'music', term:'музыка', category:'музыка', meanings:[{id:'m1', label:'музыка', text:'🎵 Музыка — искусство звуков. Влияет на эмоции и мозг!', tags:['музыка']}] },
+    { id:'water', term:'сколько воды пить', category:'здоровье', meanings:[{id:'m1', label:'здоровье', text:'💧 ~2-3 литра воды в день. Зависит от веса и активности!', tags:['здоровье']}] },
+    { id:'rainbow', term:'радуга', category:'природа', meanings:[{id:'m1', label:'природа', text:'🌈 Радуга — разложение света на спектр в каплях воды. 7 цветов!', tags:['природа']}] },
+    { id:'hello_english', term:'привет на английском', category:'языки', meanings:[{id:'m1', label:'языки', text:'🇬🇧 Hello! или Hi!', tags:['языки']}] },
+    { id:'mona_lisa', term:'мона лиза', category:'искусство', meanings:[{id:'m1', label:'искусство', text:'🖼️ Мона Лиза — картина Леонардо да Винчи. Самая известная картина в мире!', tags:['искусство']}] },
+    { id:'philosophy', term:'философия', category:'философия', meanings:[{id:'m1', label:'философия', text:'🤔 Философия — любовь к мудрости. Наука о фундаментальных вопросах бытия.', tags:['философия']}] },
+    { id:'help', term:'помощь', category:'системные', meanings:[{id:'m1', label:'команды', text:'📖 Команды:\n• "который час" — время\n• "посчитай: 2+2" — калькулятор\n• "расскажи шутку" — юмор\n• "интересный факт" — факты\n• "цитата" — мудрость\n• "брось кубик" — генераторы\n• "запомни: термин — описание" — обучение\n• "создай группу <имя>" / "мои группы" — структура базы\n• "в группе <имя>: вопрос" — искать/сохранять только в группе\n• "активируй группу <имя>" / "выйди из группы" — закрепить группу на чат\n• "переведи текст на английский" — перевод + офлайн-разговорник\n• "изучи мою манеру речи как <имя>" / "говори как <имя>" — обучение манере речи\n• "сохрани пост: текст" или вкладка 📱 Лента — офлайн-копия поста из соцсети\n• "найди на сайте example.com: запрос" — точечный поиск на сайте, вкладка 🔌 Сеть — статус прокси\n• 🖼 — прикрепить новую картинку, 📎 — прикрепить уже сохранённую', tags:['команды']}] },
+    // Неоднозначные
+    { id:'twilight', term:'сумерки', category:'астрономия', source:'встроенная база', trust:0.9, date:Date.now(),
+      meanings:[
+        {id:'astro', label:'явление', tags:['явление','астрономия','небо','время','сутки'], text:'Сумерки — время суток между заходом и восходом Солнца, когда оно ниже горизонта. Различают гражданские (−6°), навигационные (−12°) и астрономические (−18°) сумерки.'},
+        {id:'film', label:'фильм', tags:['фильм','кино','сага','вампиры','книга'], text:'«Сумерки» — романтическая сага по романам Стефани Майер (фильм 2008 г. и продолжения) о Белле Свон и вампире Эдварде Каллене.'}
+      ] },
+    { id:'python', term:'питон', category:'зоология', source:'встроенная база', trust:0.9, date:Date.now(),
+      meanings:[
+        {id:'snake', label:'змея', tags:['змея','рептилия','животное'], text:'Питон — семейство неядовитых змей (Pythonidae) Азии, Африки и Австралии.'},
+        {id:'lang', label:'язык программирования', tags:['программирование','код','разработка'], text:'Python — высокоуровневый язык программирования; популярен в data science, вебе и автоматизации.'}
+      ] },
+    { id:'key', term:'ключ', category:'быт', source:'встроенная база', trust:0.9, date:Date.now(),
+      meanings:[
+        {id:'lock', label:'для замка', tags:['замок','дверь'], text:'Ключ — устройство для отпирания замка.'},
+        {id:'spring', label:'родник', tags:['вода','родник','природа'], text:'Ключ — природный источник воды.'},
+        {id:'music', label:'в музыке', tags:['музыка','ноты'], text:'Ключ — знак нотной записи (скрипичный, басовый).'}
+      ] }
+  ];
+
+  // ========================================================================
+  // 5.  ШУТКИ, ФАКТЫ, ЦИТАТЫ
+  // ========================================================================
+  const JOKES = [
+    'Почему программисты путают Хэллоуин и Рождество? Потому что OCT 31 == DEC 25! 🎃🎄',
+    'Заходит нейросеть в бар, а бармен: "Что будете?" — "То же, что и все."',
+    'Сколько нужно программистов, чтобы вкрутить лампочку? Ни одного — это аппаратная проблема! 💡',
+    'Я бы рассказал шутку про UDP, но не уверен, что она до вас дойдёт. 📡',
+    'Искусственный интеллект никогда не заменит человеческую глупость. 🤖',
+  ];
+  const FACTS = [
+    '🐙 У осьминога три сердца и голубая кровь!',
+    '🍯 Мёд — единственная еда, которая не портится. Найден мёд возрастом 3000 лет!',
+    '🌙 Луна отдаляется от Земли на 3.8 см каждый год.',
+    '🧠 Ваш мозг потребляет около 20% всей энергии тела.',
+    '⚡ Молния в 5 раз горячее поверхности Солнца!',
+  ];
+  const QUOTES = [
+    '«Единственный способ делать великие дела — любить то, что ты делаешь.» — Стив Джобс',
+    '«Будь собой, прочие роли уже заняты.» — Оскар Уайльд',
+    '«Жизнь — это то, что с тобой происходит, пока ты строишь другие планы.» — Джон Леннон',
+  ];
+
+  // ========================================================================
+  // 6.  ДВИЖОК ПАМЯТИ
+  // ========================================================================
+  class MemoryEngine {
+    constructor() {
+      this.cache=new Map();
+      this.categoryIndex=new Map();
+      this.tokenIndex=new Map();
+      this.tagIndex=new Map(); // тег -> Set(itemId) — для смежных/related тем
+    }
+    _tagsOf(item) {
+      const t = new Set((item.meanings || []).flatMap(m => m.tags || []));
+      if (item.domain) t.add(item.domain);
+      return t;
+    }
+    _indexTags(item) {
+      for (const tag of this._tagsOf(item)) {
+        const k = norm(tag);
+        if (!k) continue;
+        if (!this.tagIndex.has(k)) this.tagIndex.set(k, new Set());
+        this.tagIndex.get(k).add(item.id);
+      }
+    }
+    loadItems(items) {
+      this.cache.clear(); this.categoryIndex.clear(); this.tokenIndex.clear(); this.tagIndex.clear();
+      for(const item of items) {
+        if(!item._tokens) item._tokens=tokenize(item.term+' '+(item.meanings||[]).map(m=>m.label+' '+m.text).join(' '));
+        this.cache.set(item.id, item);
+        const cat=item.category||'general';
+        if(!this.categoryIndex.has(cat)) this.categoryIndex.set(cat, new Set());
+        this.categoryIndex.get(cat).add(item.id);
+        for(const tok of item._tokens) {
+          if(!this.tokenIndex.has(tok)) this.tokenIndex.set(tok, new Set());
+          this.tokenIndex.get(tok).add(item.id);
+        }
+        this._indexTags(item);
+      }
+    }
+    // --- Смежные темы: другие записи, с которыми у term больше всего общих тегов/домена ---
+    getRelated(term, limit = 5) {
+      const tnorm = norm(term);
+      const anchor = Array.from(this.cache.values()).find(it => norm(it.term) === tnorm) ||
+        Array.from(this.cache.values()).find(it => norm(it.term).includes(tnorm) || tnorm.includes(norm(it.term)));
+      if (!anchor) return [];
+      const tags = Array.from(this._tagsOf(anchor)).map(norm).filter(Boolean);
+      if (!tags.length) return [];
+      const scores = new Map();
+      for (const tag of tags) {
+        const ids = this.tagIndex.get(tag);
+        if (!ids) continue;
+        for (const id of ids) {
+          if (id === anchor.id) continue;
+          scores.set(id, (scores.get(id) || 0) + 1);
+        }
+      }
+      return Array.from(scores.entries())
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, limit)
+        .map(([id, sc]) => ({ item: this.cache.get(id), sharedTags: sc }))
+        .filter(r => r.item);
+    }
+    search(query, category=null, chatId=null) {
+      const qt = tokenize(query);
+      if (qt.size === 0) return [];
+      // Значимые токены запроса (без "что/такое/кто" и т.п.) — по ним считаем требуемое покрытие
+      const core = new Set(Array.from(qt).filter(t => !QUESTION_STEMS.has(t) && !FILLER_STEMS.has(t)));
+      const coreTokens = core.size ? core : qt;
+      const candidates = new Map();
+
+      for (const [id, item] of this.cache) {
+        if (category && item.category !== category) continue;
+        if (chatId && item.chatId && item.chatId !== chatId) continue;
+        const termTokens = item._tokens || new Set();
+        let score = 0, matched = 0;
+        for (const tok of coreTokens) {
+          if (termTokens.has(tok)) { score += 3; matched++; continue; }
+          let rootHit = false;
+          for (const tt of termTokens) { if (wordsMatch(tok, tt)) { rootHit = true; break; } }
+          if (rootHit) { score += 2; matched++; }
+        }
+        // Требуем совпадения БОЛЬШИНСТВА значимых слов запроса, а не одного случайного —
+        // иначе "солнечное затмение" может зацепиться за базу про "солнечную систему".
+        const need = coreTokens.size <= 1 ? 1 : Math.max(2, Math.ceil(coreTokens.size * 0.66));
+        if (matched >= need && score > 0) candidates.set(id, score);
+      }
+      return Array.from(candidates.entries())
+        .map(([id, sc]) => ({ item: this.cache.get(id), score: sc }))
+        .filter(r => r.item)
+        .sort((a, b) => b.score - a.score)
+        .map(r => r.item);
+    }
+    getCategory(cat) {
+      const ids=this.categoryIndex.get(cat)||new Set();
+      return Array.from(ids).map(id=>this.cache.get(id)).filter(Boolean);
+    }
+    isCategory(cat) { return this.categoryIndex.has(cat); }
+    addItem(item) {
+      const existing=this.cache.get(item.id);
+      if(existing) { existing.weight=(existing.weight||1)+1; existing.lastUsed=Date.now(); return existing; }
+      const newItem={...item, weight:1, lastUsed:Date.now()};
+      newItem._tokens=tokenize(newItem.term+' '+(newItem.meanings||[]).map(m=>m.label+' '+m.text).join(' '));
+      this.cache.set(newItem.id, newItem);
+      this._indexTags(newItem);
+      return newItem;
+    }
+    get(id) { return this.cache.get(id); }
+  }
+
+  // ========================================================================
+  // 7.  КОНТРОЛЛЕР (с формированием полноценных ответов)
+  // ========================================================================
+  // --- Уменьшенная копия картинки в base64 (для чата, ленты, галереи) ---
+  function fileToThumbDataUrl(file, maxDim = 480) {
+    return new Promise((resolve) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        try {
+          let tw = img.naturalWidth, th = img.naturalHeight;
+          if (tw > th && tw > maxDim) { th = Math.round(th * maxDim / tw); tw = maxDim; }
+          else if (th >= tw && th > maxDim) { tw = Math.round(tw * maxDim / th); th = maxDim; }
+          const c = document.createElement('canvas');
+          c.width = tw; c.height = th;
+          c.getContext('2d').drawImage(img, 0, 0, tw, th);
+          resolve(c.toDataURL('image/jpeg', 0.78));
+        } catch (_) { resolve(null); }
+        URL.revokeObjectURL(url);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
+      img.src = url;
+    });
+  }
+
+  class ChatController {
+    constructor(dbManager, memoryEngine) {
+      this.db=dbManager;
+      this.memory=memoryEngine;
+      this.chats=[];
+      this.currentChatId=null;
+      this.activeChat=null;
+      this.ethics=[];
+      this.allowed=[];
+      this.forbidden=[];
+      this.askNew=true;
+      this.prefs={};
+      this.userName=null;
+      this.lastUnknown=null;
+      this.usedJokes=new Set();
+      this.usedFacts=new Set();
+      this.usedQuotes=new Set();
+      this.mood='neutral';
+      this.messageCount=0;
+      this._pending=null;
+      this._pendingDisamb=null;
+      this._quiz=null;
+      this.autoStudy=true;
+      this._studyCount=0;
+      this.groups=[];
+      this.posts=[];
+      this.customProxy='';
+      this._proxyStats={};
+    }
+
+    async init() {
+      this.chats=await this.db.getAll('chats');
+      if(!this.chats.length) {
+        const def={id:'default', name:'Общий чат', createdAt:Date.now()};
+        await this.db.put('chats', def);
+        this.chats=[def];
+      }
+      this.currentChatId=this.chats[0].id;
+      this.activeChat=this.chats[0];
+
+      let items=await this.db.getAll('knowledge');
+      if(!items.length) {
+        const now=Date.now();
+        items=BUILTIN_KNOWLEDGE.map(k=>({
+          ...k,
+          source: k.source||'встроенная база',
+          trust: k.trust!=null?k.trust:0.8,
+          date: k.date||now,
+          type: k.type||'note',
+          geo: k.geo||null,
+          tags: k.tags||[],
+          meanings: k.meanings||[{id:'main', label:'заметка', text:k.text||'', tags:[]}],
+          chatId: null
+        }));
+        for(const item of items) await this.db.put('knowledge', item);
+      }
+      this.memory.loadItems(items);
+
+      this.groups=await this.db.getAll('groups');
+      this.posts=await this.db.getAll('posts');
+
+      const settings=await this.db.getAll('settings');
+      const eth=settings.find(s=>s.key==='ethics');
+      if(eth) this.ethics=eth.value||[];
+      const al=settings.find(s=>s.key==='allowed');
+      if(al) this.allowed=al.value||[];
+      const fb=settings.find(s=>s.key==='forbidden');
+      if(fb) this.forbidden=fb.value||[];
+      const ask=settings.find(s=>s.key==='askNew');
+      if(ask) this.askNew=ask.value!==false;
+      const prefs=settings.find(s=>s.key==='prefs');
+      if(prefs) this.prefs=prefs.value||{};
+      const as=settings.find(s=>s.key==='autoStudy');
+      if(as) this.autoStudy=as.value!==false;
+      const cp=settings.find(s=>s.key==='customProxy');
+      if(cp) this.customProxy=cp.value||'';
+      this.updateMood();
+    }
+
+    async _saveSettings() {
+      const settings=[
+        {key:'ethics', value:this.ethics},
+        {key:'allowed', value:this.allowed},
+        {key:'forbidden', value:this.forbidden},
+        {key:'askNew', value:this.askNew},
+        {key:'prefs', value:this.prefs},
+        {key:'autoStudy', value:this.autoStudy},
+        {key:'customProxy', value:this.customProxy}
+      ];
+      for(const s of settings) await this.db.put('settings', s);
+    }
+
+    getChat() {
+      return this.chats.find(c=>c.id===this.currentChatId)||this.chats[0];
+    }
+
+    // ---- Группы знаний (структурирование базы) ----
+    findGroupByName(name) {
+      const n = norm(name);
+      if (!n) return null;
+      return this.groups.find(g => norm(g.name) === n) ||
+        this.groups.find(g => norm(g.name).includes(n) || n.includes(norm(g.name)));
+    }
+    async createGroup(name, description = '') {
+      name = (name || '').trim().slice(0, 60);
+      if (!name) return null;
+      const existing = this.findGroupByName(name);
+      if (existing) return existing;
+      const group = { id: 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, description, createdAt: Date.now() };
+      await this.db.put('groups', group);
+      this.groups.push(group);
+      return group;
+    }
+    async renameGroup(id, name) {
+      const g = this.groups.find(x => x.id === id);
+      if (!g) return;
+      g.name = (name || '').trim().slice(0, 60) || g.name;
+      await this.db.put('groups', g);
+    }
+    async deleteGroup(id) {
+      this.groups = this.groups.filter(g => g.id !== id);
+      await this.db.delete('groups', id);
+      // Записи не удаляются, просто теряют привязку к группе
+      for (const item of this.memory.cache.values()) {
+        if (item.groupId === id) { item.groupId = null; await this.db.put('knowledge', item); }
+      }
+      for (const p of this.posts) {
+        if (p.groupId === id) { p.groupId = null; await this.db.put('posts', p); }
+      }
+    }
+    groupName(id) {
+      if (!id) return 'без группы';
+      const g = this.groups.find(x => x.id === id);
+      return g ? g.name : 'без группы';
+    }
+    groupItemCount(id) {
+      let n = 0;
+      for (const item of this.memory.cache.values()) if (item.groupId === id) n++;
+      for (const p of this.posts) if (p.groupId === id) n++;
+      return n;
+    }
+    async setActiveGroup(chat, groupId) {
+      chat.ctx = chat.ctx || {};
+      chat.ctx.groupId = groupId;
+      await this.db.put('chats', chat);
+    }
+
+    // ---- Офлайн-лента (импорт постов из соцсетей) ----
+    async savePost(post) {
+      const item = {
+        id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+        author: (post.author || 'Без автора').slice(0, 80),
+        platform: (post.platform || '').slice(0, 40),
+        text: (post.text || '').slice(0, 4000),
+        images: post.images || [],
+        sourceUrl: post.sourceUrl || '',
+        groupId: post.groupId || null,
+        tags: topKW(post.text || '', 6),
+        date: Date.now()
+      };
+      await this.db.put('posts', item);
+      this.posts.unshift(item);
+      return item;
+    }
+    async deletePost(id) {
+      this.posts = this.posts.filter(p => p.id !== id);
+      await this.db.delete('posts', id);
+    }
+
+    // ---- Модуль перевода (офлайн-кэш + бесплатный сетевой перевод) ----
+    async translateText(text, targetCode, sourceCode = 'auto') {
+      const cacheKey = norm(text) + '|' + sourceCode + '|' + targetCode;
+      const cached = Array.from(this.memory.cache.values())
+        .find(it => it.type === 'translation' && it._cacheKey === cacheKey);
+      if (cached) return { text: cached.meanings[0].text, cached: true, item: cached };
+
+      const langpair = (sourceCode === 'auto' ? 'auto' : sourceCode) + '|' + targetCode;
+      const url = 'https://api.mymemory.translated.net/get?q=' + encodeURIComponent(text) + '&langpair=' + encodeURIComponent(langpair);
+      let translated = null;
+      try {
+        const res = await fetch(url);
+        if (res.ok) {
+          const data = await res.json();
+          translated = data && data.responseData && data.responseData.translatedText;
+          if (translated && /INVALID|MYMEMORY WARNING/i.test(translated)) translated = null;
+        }
+      } catch (_) { /* офлайн или сеть недоступна */ }
+
+      if (!translated) return { text: null, cached: false, error: true };
+
+      let group = this.findGroupByName('Переводы') || await this.createGroup('Переводы', 'Автоматически сохранённые переводы фраз (офлайн-разговорник)');
+      const draft = {
+        type: 'translation',
+        term: text.slice(0, 60) + ' → ' + (LANG_NAMES[targetCode] || targetCode),
+        sum: translated,
+        tags: ['перевод', LANG_NAMES[targetCode] || targetCode],
+        source: 'MyMemory Translate',
+        trust: 0.6,
+        category: 'перевод',
+        groupId: group.id
+      };
+      const item = { ...draft, _cacheKey: cacheKey };
+      await this.saveLearnSilent(item);
+      return { text: translated, cached: false };
+    }
+    // Как saveLearn, но без чат-сообщения — используется переводчиком, чтобы не засорять чат служебным "Сохранено"
+    async saveLearnSilent(draft) {
+      const domain = draft.domain || classifyTopic(draft.term + ' ' + (draft.sum || ''));
+      const newItem = {
+        id: 't' + Date.now().toString(36) + Math.random().toString(36).substr(2, 4),
+        type: draft.type || 'note',
+        term: draft.term,
+        source: draft.source || 'пользователь',
+        trust: draft.trust ?? 0.6,
+        date: Date.now(),
+        geo: null,
+        category: draft.category || 'general',
+        domain,
+        groupId: draft.groupId || null,
+        conflict: false,
+        dataUrl: null,
+        genre: null,
+        isMeme: false,
+        _cacheKey: draft._cacheKey || null,
+        meanings: [{ id: 'main', label: 'перевод', tags: draft.tags || [], text: draft.sum || '' }],
+        chatId: this.currentChatId
+      };
+      await this.db.put('knowledge', newItem);
+      this.memory.addItem(newItem);
+      return newItem;
+    }
+
+    // ---- Изучение манеры речи прямо из текущего диалога ----
+    async learnMyStyleFromChat(chat, personaName) {
+      const userText = (chat.messages || []).filter(m => m.role === 'user').map(m => m.text).join('\n');
+      const clean = scrubChatText(userText);
+      if (clean.length < 40) {
+        await this.addMessage('bot', '🤷 Пока маловато твоих сообщений в этом чате, чтобы уловить манеру речи — напиши побольше и повтори команду.');
+        return;
+      }
+      const phrases = extractPhrases(clean, 10);
+      const topics = topKW(clean, 6);
+      const label = personaName ? personaName.trim() : 'ты';
+      const draft = {
+        type: 'style',
+        term: 'стиль речи: ' + label,
+        sum: phrases.join(' | '),
+        tags: ['разговорное', 'стиль', 'персона'].concat(topics.slice(0, 3)),
+        source: 'этот диалог',
+        trust: 0.4,
+        category: 'разговорное',
+        domain: classifyTopic(clean)
+      };
+      const g = this.topicGate(draft.term);
+      if (!g.ok) { await this.addMessage('bot', '⛔ Не могу изучать эту манеру речи — тема заблокирована.'); return; }
+      await this.saveLearn(draft);
+      await this.addMessage('bot', '🗣 Уловил манеру речи «' + label + '» — ' + phrases.length + ' характерных оборотов. Скажи «говори как ' + label + '», чтобы я ответил в этом стиле.');
+    }
+    async sayInStyleAs(personaName) {
+      const q = norm(personaName);
+      const styles = Array.from(this.memory.cache.values()).filter(it => it.type === 'style' && it.meanings[0] && it.meanings[0].text && norm(it.term).includes(q));
+      if (!styles.length) {
+        await this.addMessage('bot', '🤷 Не нашёл манеру речи «' + personaName + '» — сначала скажи «изучи мою манеру речи» или пришли ссылку/переписку с этим именем.');
+        return;
+      }
+      const src = styles[Math.floor(Math.random() * styles.length)];
+      const phrases = src.meanings[0].text.split(' | ').filter(Boolean);
+      const phrase = phrases[Math.floor(Math.random() * phrases.length)];
+      await this.addMessage('bot', '💬 ' + phrase + '\n(манера: ' + src.term.replace('стиль речи: ', '') + ')');
+    }
+
+    async addMessage(role, text, quick=null, extra=null) {
+      const chat=this.getChat();
+      if(!chat.messages) chat.messages=[];
+      const msg={role, text, quick, timestamp:Date.now(), _animated: false};
+      if(extra && extra.images && extra.images.length) msg.images=extra.images;
+      else if(extra && extra.image) msg.images=[extra.image];
+      chat.messages.push(msg);
+      await this.db.put('chats', chat);
+      return msg;
+    }
+
+    async getHistory(chatId) {
+      const chat=this.chats.find(c=>c.id===chatId);
+      return chat?chat.messages||[]:[];
+    }
+
+    async switchChat(chatId) {
+      this.currentChatId=chatId;
+      this.activeChat=this.chats.find(c=>c.id===chatId);
+      return this.activeChat;
+    }
+
+    async createChat(name) {
+      const id='c'+Date.now().toString(36);
+      const chat={id, name:name||'Чат '+(this.chats.length+1), messages:[], createdAt:Date.now()};
+      await this.db.put('chats', chat);
+      this.chats.push(chat);
+      return chat;
+    }
+
+    async deleteChat(chatId) {
+      this.chats=this.chats.filter(c=>c.id!==chatId);
+      await this.db.delete('chats', chatId);
+      if(this.currentChatId===chatId) {
+        this.currentChatId=this.chats[0]?.id||null;
+        if(this.currentChatId) this.activeChat=this.chats[0];
+      }
+    }
+
+    updateMood() {
+      this.messageCount++;
+      const hour=new Date().getHours();
+      if(hour>=0 && hour<6) this.mood='sleepy';
+      else if(this.messageCount%10===0 && Math.random()>0.7) this.mood='excited';
+      else if(Math.random()>0.8) { const moods=['happy','playful','thinking','wise']; this.mood=moods[Math.floor(Math.random()*moods.length)]; }
+      else this.mood='neutral';
+    }
+    getMoodEmoji() {
+      const map={happy:'😊', neutral:'😐', excited:'🤩', thinking:'🤔', sleepy:'😴', playful:'😜', wise:'🧙'};
+      return map[this.mood]||'😐';
+    }
+
+    // --- Вспомогательные функции ---
+    _getTimeResponse() {
+      const now=new Date();
+      const h=String(now.getHours()).padStart(2,'0');
+      const m=String(now.getMinutes()).padStart(2,'0');
+      const days=['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'];
+      const months=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+      const dateStr=`${days[now.getDay()]}, ${now.getDate()} ${months[now.getMonth()]} ${now.getFullYear()}`;
+      return `🕐 Сейчас **${h}:${m}**\n📅 ${dateStr}`;
+    }
+    _calc(expr) {
+      try {
+        const sanitized=expr.replace(/[^0-9+\-*/().%\s^]/g,'');
+        if(!sanitized) return null;
+        const prepared=sanitized.replace(/\^/g,'**');
+        const result=Function('"use strict"; return ('+prepared+')')();
+        if(typeof result==='number' && isFinite(result)) return Math.round(result*1e6)/1e6;
+        return null;
+      } catch(e){ return null; }
+    }
+    _random(min,max){ return Math.floor(Math.random()*(max-min+1))+min; }
+    _flipCoin(){ return Math.random()<0.5?'Орёл 🦅':'Решка 🪙'; }
+    _rollDice(sides=6){ return this._random(1,sides); }
+    _getJoke() {
+      if(this.usedJokes.size>=JOKES.length) this.usedJokes.clear();
+      let j; do { j=JOKES[Math.floor(Math.random()*JOKES.length)]; } while(this.usedJokes.has(j));
+      this.usedJokes.add(j); return j;
+    }
+    _getFact() {
+      if(this.usedFacts.size>=FACTS.length) this.usedFacts.clear();
+      let f; do { f=FACTS[Math.floor(Math.random()*FACTS.length)]; } while(this.usedFacts.has(f));
+      this.usedFacts.add(f); return f;
+    }
+    _getQuote() {
+      if(this.usedQuotes.size>=QUOTES.length) this.usedQuotes.clear();
+      let q; do { q=QUOTES[Math.floor(Math.random()*QUOTES.length)]; } while(this.usedQuotes.has(q));
+      this.usedQuotes.add(q); return q;
+    }
+    _generatePassword(len=12) {
+      const chars='abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*';
+      let p='';
+      for(let i=0;i<len;i++) p+=chars.charAt(Math.floor(Math.random()*chars.length));
+      return p;
+    }
+    // --- Разговорная фраза из стиля сайтов, которые прислал пользователь ---
+    async sayInStyle() {
+      const styles = Array.from(this.memory.cache.values()).filter(it => it.type === 'style' && it.meanings[0] && it.meanings[0].text);
+      if (!styles.length) {
+        await this.addMessage('bot', '🤷 Пока не учил ничьего стиля — пришли ссылку на сайт, и я запомню, как там разговаривают.');
+        return;
+      }
+      const src = styles[Math.floor(Math.random() * styles.length)];
+      const phrases = src.meanings[0].text.split(' | ').filter(Boolean);
+      const phrase = phrases[Math.floor(Math.random() * phrases.length)];
+      await this.addMessage('bot', '💬 ' + phrase + '\n(из стиля: ' + src.source + ')');
+    }
+
+    // --- Поиск с WSD и учётом контекста фразы ---
+    // ПЕРЕПИСАНО: раньше единичное случайное совпадение "корня" (например
+    // "солнечное" и "солнечной" — общий префикс "солнечно") могло получить
+    // бонус +4 и полностью обойти проверку покрытия (`best.sc >= 4`), из-за
+    // чего вопрос «что такое солнечное затмение?» отвечался статьёй про
+    // «планеты солнечной системы». Теперь ответ засчитывается только если
+    // подавляющее большинство значимых слов запроса реально найдены в записи.
+    searchKB(query, opts = {}) {
+      const contentWords = toks(query).filter(w => !QUESTION_WORDS.has(w) && !FILLER_WORDS.has(w));
+      if (!contentWords.length) return [];
+      const contentStems = contentWords.map(stemRu);
+      const results = [];
+
+      for (const item of this.memory.cache.values()) {
+        if (opts.groupId && item.groupId !== opts.groupId) continue;
+        const termStemSet = new Set(norm(item.term).split(/\s+/).filter(Boolean).map(stemRu));
+        for (const m of item.meanings || []) {
+          const hayWords = toks(item.term + ' ' + (m.label || '') + ' ' + (m.tags || []).join(' ') + ' ' + (m.text || ''));
+          const hayStems = new Set(hayWords.map(stemRu));
+
+          let matched = 0, sc = 0;
+          for (const cs of contentStems) {
+            if (hayStems.has(cs)) { matched++; sc += termStemSet.has(cs) ? 5 : 2; }
+          }
+          const coverage = matched / contentStems.length;
+
+          // Короткий запрос (1-2 значимых слова) — требуем совпадения всех.
+          // Длинный запрос — не менее 60% значимых слов должны реально встретиться.
+          const minCoverage = contentStems.length <= 2 ? 1 : 0.6;
+          if (matched === 0 || coverage < minCoverage) continue;
+
+          // Бонус, если термин целиком встречается как фраза внутри запроса
+          if (item.term.length > 3 && norm(query).includes(norm(item.term))) sc += 5;
+
+          results.push({ item, m, sc, coverage });
+        }
+      }
+      return results.sort((a, b) => (b.coverage - a.coverage) || (b.sc - a.sc));
+    }
+
+    pickMeaning(item, text) {
+      const t=norm(text);
+      let best=null;
+      for(const m of item.meanings) {
+        let sc=0;
+        [m.label, ...(m.tags||[])].forEach(w=>{ if(norm(w) && t.includes(norm(w))) sc++; });
+        if(sc && (!best || sc>best.sc)) best={m, sc};
+      }
+      return best?best.m:null;
+    }
+
+    async answerMeaning(chat, item, m, opts = {}) {
+      const others = item.meanings.filter(x => x.id !== m.id).map(x => '«' + x.label + '»').join(', ');
+      let out = '';
+      if (opts.corrected) out += '✅ Поправил: отвечаю как «' + m.label + '». Запомнил твоё предпочтение.\n\n';
+      if (opts.pref) out += '📌 Отвечаю по твоему сохранённому предпочтению.\n\n';
+      
+      // Получаем последний запрос пользователя для контекста
+      const lastUserMsg = chat.messages.filter(msg => msg.role === 'user').pop();
+      const userQuery = lastUserMsg ? lastUserMsg.text.toLowerCase() : '';
+      
+      // Проверяем, содержит ли запрос дополнительные слова кроме термина
+      const termNorm = norm(item.term);
+      const queryNorm = norm(userQuery);
+      const queryWords = queryNorm.split(/\s+/).filter(w => w.length > 2);
+      const termWords = termNorm.split(/\s+/);
+      
+      // УЛУЧШЕНИЕ: Проверяем совпадение корней словоформ
+      const extraWords = [];
+      for (const qw of queryWords) {
+        let found = false;
+        for (const tw of termWords) {
+          if (qw === tw) {
+            found = true;
+            break;
+          }
+          // Проверка через сравнение корней (для словоформ)
+          if (qw.length >= 4 && tw.length >= 4) {
+            const minLen = Math.min(qw.length, tw.length);
+            for (let drop = 0; drop <= 3; drop++) {
+              const rootLen = minLen - drop;
+              if (rootLen >= 3) {
+                const qwRoot = qw.substring(0, rootLen);
+                const twRoot = tw.substring(0, rootLen);
+                if (qwRoot === twRoot) {
+                  found = true;
+                  break;
+                }
+              }
+            }
+          }
+          if (found) break;
+        }
+        if (!found && !['что', 'такое', 'кто', 'это', 'какой', 'как', 'где', 'когда', 'почему', 'зачем'].includes(qw)) {
+          extraWords.push(qw);
+        }
+      }
+      
+      // Формируем заголовок ответа с учётом контекста запроса
+      let headerLabel = m.label;
+      if (extraWords.length > 0 && userQuery.includes(termNorm)) {
+        // Если в запросе есть дополнительные значимые слова, добавляем их к заголовку
+        const contextPhrase = extraWords.join(' ');
+        headerLabel = m.label + ' (' + contextPhrase + ')';
+      }
+      
+      out += '📖 «' + item.term + '» — ' + headerLabel + ':\n' + m.text + '\n🔎 Источник: ' + item.source + ' · доверие ' + item.trust.toFixed(1);
+      if (item.groupId) out += ' · группа: ' + this.groupName(item.groupId);
+      if (others) out += '\n💡 У слова есть и другое значение: ' + others + '. Скажи «я имел в виду …», чтобы переключиться.';
+      chat.ctx = chat.ctx || {};
+      chat.ctx.last = { term: item.term, mid: m.id };
+      await this.addMessage('bot', out, null, item.dataUrl ? { image: item.dataUrl } : null);
+    }
+
+    async askDisamb(chat, item) {
+      chat.ctx=chat.ctx||{};
+      chat.ctx.pd={eid:item.id};
+      const lines=item.meanings.map((m,i)=>(i+1)+') '+m.label).join('\n');
+      const quick=item.meanings.map(m=>({t:'➡️ '+m.label, send:'MEANING:'+item.term+'|'+m.id}));
+      await this.addMessage('bot', '🤔 «'+item.term+'» в моей базе имеет несколько значений:\n'+lines+'\nКакое ты имел в виду? (кнопкой или словами)', quick);
+    }
+
+    // --- Проверка знаний (викторина) ---
+    _pickQuizItems(n = 5) {
+      const pool = Array.from(this.memory.cache.values()).filter(it => (it.meanings || []).some(m => (m.text || '').length > 15));
+      for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+      return pool.slice(0, n);
+    }
+    async startQuiz() {
+      const items = this._pickQuizItems(5);
+      if (!items.length) { await this.addMessage('bot', '📚 В базе пока маловато фактов для викторины — сначала научи меня чему-нибудь или дай ссылку на статью.'); return; }
+      this._quiz = { items, idx: 0, correct: 0 };
+      await this._askQuizQuestion();
+    }
+    async _askQuizQuestion() {
+      const q = this._quiz;
+      const item = q.items[q.idx];
+      await this.addMessage('bot', '❓ Вопрос ' + (q.idx + 1) + '/' + q.items.length + ': своими словами объясни, что такое «' + item.term + '»? (или напиши «не знаю»)');
+    }
+    async _answerQuizQuestion(text) {
+      const q = this._quiz;
+      const item = q.items[q.idx];
+      const m = item.meanings[0];
+      const userTok = tokenize(text);
+      const refTok = tokenize(item.term + ' ' + (m.text || ''));
+      let overlap = 0; for (const t of userTok) if (refTok.has(t)) overlap++;
+      const known = !/не зна/i.test(text) && overlap >= 2;
+      if (known) q.correct++;
+      const out = (known ? '✅ Похоже на правду! ' : '📖 Вот что я знаю: ') + '«' + item.term + '» — ' + (m.text || '').slice(0, 220);
+      await this.addMessage('bot', out);
+      q.idx++;
+      if (q.idx < q.items.length) { await this._askQuizQuestion(); }
+      else {
+        await this.addMessage('bot', '🏁 Викторина окончена: ' + q.correct + '/' + q.items.length + ' совпало с моей базой. Спроси «в чём ты не уверен», чтобы увидеть слабые места.');
+        this._quiz = null;
+      }
+    }
+    async showUnsure() {
+      const items = Array.from(this.memory.cache.values()).filter(it => it.trust < 0.5).sort((a, b) => a.trust - b.trust).slice(0, 8);
+      if (!items.length) { await this.addMessage('bot', '🙂 Пока нет тем с низким доверием — по всему, что я знаю, я достаточно уверен.'); return; }
+      const lines = items.map(it => '• «' + it.term + '» — доверие ' + it.trust.toFixed(2) + (it.conflict ? ' ⚠️ есть противоречие' : '')).join('\n');
+      await this.addMessage('bot', '🤔 Вот в чём я менее всего уверен:\n' + lines + '\nМожешь поправить меня в чате («изучи: …») или отредактировать в базе знаний (📚 База).');
+    }
+
+    // --- Смежные/связанные темы (по общим тегам и предметной области) ---
+    async showRelated(term) {
+      const rel = this.memory.getRelated(term, 6);
+      if (!rel.length) { await this.addMessage('bot', '🤷 Пока не вижу связанных тем для «' + term + '» — возможно, знаний об этом ещё маловато.'); return; }
+      const lines = rel.map(r => '• «' + r.item.term + '» (' + r.sharedTags + ' общих тег' + (r.sharedTags === 1 ? '' : 'а') + (r.item.domain ? ', ' + r.item.domain : '') + ')').join('\n');
+      await this.addMessage('bot', '🔗 Смежные темы для «' + term + '»:\n' + lines);
+    }
+
+    // --- Самообучение: бот сам обновляет/пополняет свою базу по тому, что уже знает ---
+    async selfStudyTick(manual = false) {
+      if (!manual && (!this.autoStudy || !navigator.onLine)) return;
+      const candidates = Array.from(this.memory.cache.values())
+        .filter(it => it.type !== 'image' && it.type !== 'style' && it.category !== 'о боте' && it.term && it.term.length > 2);
+      if (!candidates.length) { if (manual) await this.addMessage('bot', '📚 Пока нечего обновлять — в базе почти пусто.'); return; }
+
+      // Приоритет: низкое доверие и давно не обновлявшееся; немного случайности, чтобы не зациклиться на одном
+      candidates.sort((a, b) => (a.trust - b.trust) || ((a.date || 0) - (b.date || 0)));
+      const pool = candidates.slice(0, Math.min(6, candidates.length));
+      const pick = pool[Math.floor(Math.random() * pool.length)];
+      if (!pick) return;
+
+      const g = this.topicGate(pick.term);
+      if (!g.ok) { if (manual) await this.addMessage('bot', '⛔ «' + pick.term + '» вне разрешённых тем — пропускаю.'); return; }
+
+      try {
+        const sources = await this._wikiSearch(pick.term, 1);
+        if (!sources.length) { if (manual) await this.addMessage('bot', '🤷 Не нашёл ничего нового про «' + pick.term + '».'); return; }
+        const freshText = this._formatAnswer(pick.term, sources[0].snippet);
+        const oldText = pick.meanings[0].text || '';
+        const a = tokenize(freshText), b = tokenize(oldText);
+        let overlap = 0; for (const t of a) if (b.has(t)) overlap++;
+        const ratio = a.size ? overlap / a.size : 0;
+
+        if (ratio > 0.6) {
+          if (manual) await this.addMessage('bot', '👌 «' + pick.term + '» — данные актуальны, обновлять нечего.');
+          pick.date = Date.now();
+        } else if (ratio > 0.15) {
+          // Расширяем существующую запись, а не затираем
+          pick.meanings[0].text = (oldText + ' ' + freshText).slice(0, 1500);
+          pick.trust = Math.min(1, (pick.trust || 0.5) + 0.1);
+          pick.date = Date.now();
+          pick.source = (pick.source || '') + ' + самообучение';
+          this._studyCount = (this._studyCount || 0) + 1;
+          if (manual || this._studyCount % 4 === 0) await this.addMessage('bot', '🧠 Самообучение: дополнил «' + pick.term + '» (доверие ' + pick.trust.toFixed(2) + ').');
+        } else {
+          // Существенно расходится — не затираем, помечаем конфликт как и при ручном изучении
+          pick.conflict = true;
+          pick.trust = Math.max(0.1, (pick.trust || 0.5) - 0.1);
+          pick.date = Date.now();
+          this._studyCount = (this._studyCount || 0) + 1;
+          if (manual || this._studyCount % 4 === 0) await this.addMessage('bot', '🧠 Самообучение по «' + pick.term + '»: нашёл расхождение с текущими данными ⚠️ — доверие снижено, проверь в 📚 База.');
+        }
+        await this.db.put('knowledge', pick);
+        this.memory.loadItems(Array.from(this.memory.cache.values()));
+      } catch (e) {
+        if (manual) await this.addMessage('bot', '⚠️ Самообучение не удалось: ' + e.message);
+      }
+    }
+
+    // --- Темы и этика ---
+    topicGate(text) {
+      const t=norm(text);
+      for(const f of this.forbidden) if(norm(f) && t.includes(norm(f))) return {ok:false, reason:'forbidden', topic:f};
+      if(this.allowed.length) {
+        for(const a of this.allowed) if(norm(a) && t.includes(norm(a))) return {ok:true};
+        if(this.askNew) return {ok:false, reason:'ask'};
+      }
+      return {ok:true};
+    }
+
+    ethicsScan(text) {
+      const t=norm(text);
+      return this.ethics.filter(e=>norm(e.topic) && t.includes(norm(e.topic)));
+    }
+
+    async saveLearn(draft) {
+      const bad=this.ethicsScan(draft.term+' '+(draft.sum||'')).filter(e=>e.val<0);
+      let trust=draft.trust!=null?draft.trust:0.5;
+      if(bad.length) trust=Math.max(0.1, trust-0.25);
+
+      // Проверка на противоречие с уже сохранённым по этому же термину
+      let conflictNote = '', conflict = false;
+      const tnorm = norm(draft.term);
+      const existing = Array.from(this.memory.cache.values())
+        .find(it => norm(it.term) === tnorm && it.category === (draft.category || 'general'));
+      if (existing) {
+        const a = tokenize(draft.sum || '');
+        const b = tokenize((existing.meanings || []).map(m => m.text || '').join(' '));
+        let overlap = 0; for (const t of a) if (b.has(t)) overlap++;
+        const ratio = a.size ? overlap / a.size : 1;
+        if (a.size > 4 && b.size > 4 && ratio < 0.15) {
+          conflict = true;
+          trust = Math.max(0.1, trust - 0.2);
+          conflictNote = '\n⚠️ Это расходится с тем, что я уже знал из «' + existing.source + '» — сохранил отдельно и снизил доверие. Проверь оба в базе (📚 База).';
+        }
+      }
+
+      const domain = draft.domain || classifyTopic(draft.term + ' ' + (draft.sum || ''));
+      const newItem={
+        id:'e'+Date.now().toString(36)+Math.random().toString(36).substr(2,4),
+        type:draft.type||'note',
+        term:draft.term,
+        source:draft.source||'пользователь',
+        trust:trust,
+        date:Date.now(),
+        geo:draft.geo||null,
+        category:draft.category||'general',
+        domain,
+        groupId: draft.groupId || null,
+        conflict,
+        dataUrl: draft.dataUrl || null,
+        genre: draft.genre || null,
+        isMeme: draft.isMeme || false,
+        meanings:[{id:'main', label:draft.type==='image'?'данные картинки':'заметка', tags:draft.tags||[], text:draft.sum||''}],
+        chatId:this.currentChatId
+      };
+      await this.db.put('knowledge', newItem);
+      this.memory.addItem(newItem);
+      let out='💾 Сохранено в базу: «'+draft.term+'» · доверие '+trust.toFixed(2)+' · раздел: '+domain;
+      if (newItem.groupId) out += ' · группа: ' + this.groupName(newItem.groupId);
+      if(bad.length) out+='\n⚠️ Ты помечал как плохое: '+bad.map(b=>b.topic).join(', ')+' — доверие снижено.';
+      out += conflictNote;
+      await this.addMessage('bot', out, null, newItem.dataUrl ? { image: newItem.dataUrl } : null);
+    }
+
+    // --- Загрузка страницы через прокси (с несколькими вариантами) ---
+    async _fetchPageText(url, attempt = 0) {
+      const html = await this._fetchRawHtml(url);
+      if (html) {
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        doc.querySelectorAll('script,style,noscript,iframe,svg,link').forEach(n => n.remove());
+        const body = doc.body ? doc.body.textContent.replace(/\s+/g, ' ').trim() : '';
+        if (body.length > 50) return body;
+      }
+      // Одна повторная попытка целиком, если всё отвалилось (сеть могла на миг моргнуть)
+      if (attempt === 0) { await new Promise(r => setTimeout(r, 600)); return this._fetchPageText(url, 1); }
+      return '';
+    }
+
+    // --- Обёртка поиска Wikipedia (используется в нескольких местах) ---
+    async _wikiSearch(term, limit = 2) {
+      const out = [];
+      try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 8000);
+        const wikiUrl = `https://ru.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(term)}&format=json&origin=*&srlimit=${limit}`;
+        const resp = await fetch(wikiUrl, { signal: controller.signal });
+        clearTimeout(timeoutId);
+        const data = await resp.json();
+        const hits = (data.query && data.query.search) || [];
+        for (let i = 0; i < Math.min(limit, hits.length); i++) {
+          const title = hits[i].title;
+          try {
+            const extractUrl = `https://ru.wikipedia.org/w/api.php?action=query&prop=extracts&exintro&explaintext&titles=${encodeURIComponent(title)}&format=json&origin=*`;
+            const extResp = await fetch(extractUrl);
+            const extData = await extResp.json();
+            const pages = extData.query && extData.query.pages;
+            if (pages) {
+              const page = Object.values(pages)[0];
+              if (page && page.extract) {
+                out.push({ title: 'Википедия: ' + title, snippet: page.extract.substring(0, 500), url: 'https://ru.wikipedia.org/wiki/' + encodeURIComponent(title) });
+              }
+            }
+          } catch (e) {}
+        }
+      } catch (e) {}
+      return out;
+    }
+
+    // --- Полноценный поиск по открытому вебу (не только Wikipedia/DDG-инфобоксы) ---
+    // Расширяет охват: разбирает страницу результатов обычного поисковика через тот же
+    // пул CORS-прокси, что и остальной фетчинг. Это честный потолок "доступа ко всему
+    // интернету" для браузерного приложения без сервера — читаем то, что публично
+    // отдаётся поисковиком и открытыми сайтами, без обхода логинов/защит/robots.txt.
+    async _generalWebSearch(query, limit = 4) {
+      const out = [];
+      try {
+        const html = await this._fetchRawHtml('https://html.duckduckgo.com/html/?q=' + encodeURIComponent(query));
+        if (!html) return out;
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        const links = Array.from(doc.querySelectorAll('a.result__a')).slice(0, limit);
+        for (const a of links) {
+          const href = a.getAttribute('href') || '';
+          const title = (a.textContent || '').trim();
+          const snippetEl = a.closest('.result')?.querySelector('.result__snippet');
+          const snippet = snippetEl ? snippetEl.textContent.trim() : '';
+          if (title && href) out.push({ title, snippet: snippet || title, url: href });
+        }
+      } catch (e) {}
+      return out;
+    }
+
+    // --- Целевой поиск на конкретном сайте: тянем страницу и вытаскиваем релевантные предложения ---
+    async searchOnSite(siteUrl, query) {
+      let url = siteUrl.trim();
+      if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+      await this.addMessage('bot', '🌐 Открываю ' + url + ' и ищу «' + query + '»…');
+      const raw = await this._fetchPageText(url);
+      if (!raw) {
+        const stats = Object.entries(this._proxyStats).map(([id, s]) => id + ': ' + (s.lastError || (s.ok ? 'ок' : '—'))).join('; ');
+        await this.addMessage('bot', '⚠️ Не удалось открыть сайт — недоступен, требует вход/защиту от ботов, либо все прокси сейчас отказывают.' + (stats ? '\n🔌 ' + stats : '') + '\nПроверь вкладку 🔌 Сеть или задай свой прокси там же.');
+        return;
+      }
+      const sentences = raw.match(/[^.!?\n]+[.!?]?/g) || [raw];
+      const qStems = toks(query).filter(w => !QUESTION_WORDS.has(w) && !FILLER_WORDS.has(w)).map(stemRu);
+      const scored = sentences
+        .map(s => s.trim())
+        .filter(s => s.length > 20 && s.length < 400)
+        .map(s => {
+          const sStems = toks(s).map(stemRu);
+          const hits = qStems.filter(q => sStems.includes(q)).length;
+          return { s, hits };
+        })
+        .filter(x => x.hits > 0)
+        .sort((a, b) => b.hits - a.hits)
+        .slice(0, 5);
+
+      if (!scored.length) {
+        await this.addMessage('bot', '🤷 Страница открылась, но подходящих упоминаний «' + query + '» на ней не нашёл.');
+        return;
+      }
+      const answer = scored.map(x => '• ' + x.s).join('\n');
+      let domain = url; try { domain = new URL(url).hostname.replace(/^www\./, ''); } catch (_) {}
+      await this.addMessage('bot', '🌐 На ' + domain + ' про «' + query + '»:\n' + answer);
+
+      const draft = {
+        type: 'web', term: domain + ': ' + query, sum: answer,
+        tags: topKW(answer, 5).concat([domain]), source: url, trust: 0.45, category: 'веб'
+      };
+      const g = this.topicGate(draft.term);
+      if (g.ok) await this.saveLearn(draft);
+    }
+
+    // --- Получить сырой HTML (не текст) через прокси — нужен для парсинга ссылок ---
+    // Пул публичных CORS-прокси + опциональный собственный прокси пользователя (⚙ Сеть).
+    // У каждого прокси ведётся статистика (успехи/неудачи/задержка); прокси, который
+    // подряд отказал несколько раз, временно "остывает" и пропускается, чтобы не тратить
+    // время на заведомо мёртвый сервис — а если у пользователя задан свой прокси, он
+    // всегда пробуется первым.
+    _buildProxyList() {
+      const builtins = [
+        { id: 'allorigins', tpl: 'https://api.allorigins.win/get?url={url}' },
+        { id: 'corsproxy',  tpl: 'https://corsproxy.io/?url={url}' },
+        { id: 'codetabs',   tpl: 'https://api.codetabs.com/v1/proxy?quest={url}' },
+        { id: 'thingproxy', tpl: 'https://thingproxy.freeboard.io/fetch/{raw}' },
+        { id: 'r.jina.ai',  tpl: 'https://r.jina.ai/{raw}' },
+        { id: 'isomorphic', tpl: 'https://cors.isomorphic-git.org/{raw}' }
+      ];
+      const list = this.customProxy ? [{ id: 'свой прокси', tpl: this.customProxy, custom: true }].concat(builtins) : builtins;
+      return list;
+    }
+    _proxyUrl(tpl, url) {
+      if (tpl.includes('{raw}')) return tpl.replace('{raw}', url);
+      if (tpl.includes('{url}')) return tpl.replace('{url}', encodeURIComponent(url));
+      return tpl + encodeURIComponent(url); // старый стиль prefix-прокси, для обратной совместимости
+    }
+    _proxyStat(id) {
+      if (!this._proxyStats[id]) this._proxyStats[id] = { ok: 0, fail: 0, lastMs: null, cooldownUntil: 0, lastError: null };
+      return this._proxyStats[id];
+    }
+    async _fetchRawHtml(url) {
+      const proxies = this._buildProxyList();
+      const now = Date.now();
+      let anyTried = false;
+      for (const proxy of proxies) {
+        const stat = this._proxyStat(proxy.id);
+        if (stat.cooldownUntil > now) continue; // недавно отказал несколько раз подряд — пропускаем
+        anyTried = true;
+        const t0 = performance.now();
+        try {
+          const ac = new AbortController();
+          const timeoutId = setTimeout(() => ac.abort(), 9000);
+          const resp = await fetch(this._proxyUrl(proxy.tpl, url), { signal: ac.signal });
+          clearTimeout(timeoutId);
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          let data;
+          if (proxy.id === 'allorigins') { const json = await resp.json(); data = json.contents || ''; }
+          else data = await resp.text();
+          if (data && data.length > 100) {
+            stat.ok++; stat.fail = 0; stat.cooldownUntil = 0; stat.lastMs = Math.round(performance.now() - t0); stat.lastError = null;
+            return data;
+          }
+          throw new Error('Пустой ответ');
+        } catch (e) {
+          stat.fail++; stat.lastError = e.message || String(e);
+          if (stat.fail >= 3) stat.cooldownUntil = now + 5 * 60 * 1000; // остыть 5 минут
+          continue;
+        }
+      }
+      if (!anyTried) {
+        // Все прокси сейчас в "остывании" — сбросим их принудительно и попробуем ещё раз один раз,
+        // чтобы временный сбой сети не блокировал доступ навсегда.
+        for (const k in this._proxyStats) this._proxyStats[k].cooldownUntil = 0;
+      }
+      return '';
+    }
+    async _testAllProxies() {
+      const testUrl = 'https://example.com/';
+      const proxies = this._buildProxyList();
+      const results = [];
+      for (const proxy of proxies) {
+        const stat = this._proxyStat(proxy.id);
+        const t0 = performance.now();
+        try {
+          const ac = new AbortController();
+          const timeoutId = setTimeout(() => ac.abort(), 7000);
+          const resp = await fetch(this._proxyUrl(proxy.tpl, testUrl), { signal: ac.signal });
+          clearTimeout(timeoutId);
+          const ms = Math.round(performance.now() - t0);
+          if (resp.ok) { stat.ok++; stat.fail = 0; stat.cooldownUntil = 0; stat.lastMs = ms; stat.lastError = null; results.push({ id: proxy.id, ok: true, ms }); }
+          else throw new Error('HTTP ' + resp.status);
+        } catch (e) {
+          stat.fail++; stat.lastError = e.message || String(e);
+          results.push({ id: proxy.id, ok: false, error: stat.lastError });
+        }
+      }
+      return results;
+    }
+
+    // --- Формирование красивого ответа из найденного текста ---
+    _formatAnswer(query, rawText) {
+      // Очищаем от мусора, оставляем только значимые предложения
+      let cleaned = rawText.replace(/\s+/g, ' ').trim();
+      // Удаляем явные признаки копирования с сайта (повторы, цифры, ссылки)
+      cleaned = cleaned.replace(/\[[^\]]*\]/g, ''); // убираем квадратные скобки
+      cleaned = cleaned.replace(/http\S+/g, ''); // убираем ссылки
+      // Берём первые 3-5 предложений
+      const sentences = cleaned.match(/[^.!?]+[.!?]+/g) || [cleaned];
+      let answer = sentences.slice(0, 4).join(' ');
+      // Если ответ слишком короткий, добавляем обобщение
+      if (answer.length < 50) {
+        answer = rawText.slice(0, 300);
+      }
+      // Убираем лишние пробелы
+      answer = answer.replace(/\s+/g, ' ').trim();
+      // Добавляем вежливое завершение
+      if (!/[.!?]$/.test(answer)) answer += '.';
+      return answer;
+    }
+
+    // --- Многоуровневый автономный поиск с формированием ответа ---
+    async autoLearn(query) {
+      await this.addMessage('bot', '🔍 Ищу информацию по запросу «' + query + '»...');
+
+      // Раньше здесь был локальный `STOP`, который случайно затенял общий список
+      // стоп-слов и содержал лишь ~13 слов — из-за этого в длинных вопросах
+      // оставался мусор ("можешь", "расскажи" и т.п.) и искажал поисковый запрос.
+      const contentWords = contentTerms(query, 6);
+      const primarySearchTerm = contentWords.join(' ') || query;
+      const fullQueryTerm = query.replace(/[?!.]/g, '').trim();
+
+      let sources = [];
+
+      // 1. DuckDuckGo — с проверкой на неоднозначность (слово с разными смыслами)
+      try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 8000);
+        const ddgUrl = `https://api.duckduckgo.com/?q=${encodeURIComponent(primarySearchTerm)}&format=json&no_html=1&skip_disambig=0`;
+        const resp = await fetch(ddgUrl, { signal: controller.signal });
+        clearTimeout(timeoutId);
+        const data = await resp.json();
+
+        // DDG сам помечает страницы-неоднозначности типом "D"
+        if (data.Type === 'D' && data.RelatedTopics && data.RelatedTopics.length > 1) {
+          const candidates = data.RelatedTopics
+            .filter(t => t.Text)
+            .slice(0, 5)
+            .map(t => ({ label: (t.Text.split(' - ')[0] || t.Text).slice(0, 60), snippet: t.Text, url: t.FirstURL || '' }));
+          if (candidates.length > 1) { await this._askAutoDisamb(query, primarySearchTerm, candidates); return; }
+        }
+
+        if (data.AbstractText) sources.push({ title: data.Heading || primarySearchTerm, snippet: data.AbstractText, url: data.AbstractURL || '' });
+        if (data.Definition) sources.push({ title: data.DefinitionSource || 'Определение', snippet: data.Definition, url: '' });
+        if (!sources.length && data.RelatedTopics && data.RelatedTopics.length) {
+          for (const topic of data.RelatedTopics) {
+            if (topic.Text && topic.FirstURL) sources.push({ title: topic.Text.substring(0, 60), snippet: topic.Text, url: topic.FirstURL });
+          }
+        }
+      } catch (e) {}
+
+      // 2. Wikipedia — по основному термину, с проверкой на страницу-неоднозначность
+      if (sources.length === 0) {
+        sources = await this._wikiSearch(primarySearchTerm, 2);
+        const disambSrc = sources.find(s => /\(значения\)/i.test(s.title));
+        if (disambSrc) {
+          const opts = (disambSrc.snippet.match(/[^.\n]+/g) || []).map(l => l.trim()).filter(l => l.length > 3).slice(0, 5)
+            .map(l => ({ label: l.slice(0, 60), snippet: l, url: disambSrc.url }));
+          if (opts.length > 1) { await this._askAutoDisamb(query, primarySearchTerm, opts); return; }
+        }
+      }
+      // Если не нашли по основному термину — пробуем по полному запросу
+      if (sources.length === 0 && fullQueryTerm !== primarySearchTerm) {
+        sources = await this._wikiSearch(fullQueryTerm, 2);
+      }
+
+      // 3. Прямая загрузка Wikipedia — пробуем разные варианты (включая полный запрос)
+      if (sources.length === 0) {
+        const possibleUrls = [
+          'https://ru.wikipedia.org/wiki/' + encodeURIComponent(primarySearchTerm),
+          ...contentWords.slice(0, 4).map(w => 'https://ru.wikipedia.org/wiki/' + encodeURIComponent(w)),
+          'https://ru.wikipedia.org/wiki/' + encodeURIComponent(fullQueryTerm)
+        ];
+        for (const guessUrl of possibleUrls) {
+          try {
+            const html = await this._fetchPageText(guessUrl);
+            if (html && html.length > 100) {
+              const summary = summarize(html, 3);
+              if (summary) { sources.push({ title: 'Википедия (прямая загрузка)', snippet: summary.substring(0, 500), url: guessUrl }); break; }
+            }
+          } catch (e) {}
+        }
+      }
+
+      // 4. Общий веб-поиск (не только Wikipedia) — расширяет охват на весь открытый веб
+      if (sources.length === 0) {
+        sources = await this._generalWebSearch(fullQueryTerm || primarySearchTerm, 4);
+      }
+
+      if (sources.length === 0) {
+        await this.addMessage('bot', '🤔 Не удалось найти информацию по запросу. Попробуйте переформулировать вопрос.');
+        return;
+      }
+
+      await this._finishAutoLearn(query, primarySearchTerm, sources);
+    }
+
+    // --- Спросить пользователя, какое значение слова его интересует ---
+    async _askAutoDisamb(query, primaryTerm, candidates) {
+      const id = 'ad' + Date.now().toString(36) + Math.random().toString(36).substr(2, 3);
+      this._pendingDisamb = { id, query, primaryTerm, candidates };
+      const lines = candidates.map((c, i) => (i + 1) + ') ' + c.label).join('\n');
+      const quick = candidates.map((c, i) => ({ t: '➡️ ' + c.label.slice(0, 24), send: 'ADISAMB:' + id + '|' + i }));
+      await this.addMessage('bot', '🤔 «' + query + '» может означать разное:\n' + lines + '\nЧто именно тебя интересует? (кнопкой или словами)', quick);
+    }
+
+    // --- Довести автопоиск до готового ответа по выбранным источникам ---
+    async _finishAutoLearn(query, primarySearchTerm, sources) {
+      let combinedText = '';
+      const topSources = sources.slice(0, 5);
+      for (const src of topSources) {
+        combinedText += src.snippet + ' ';
+        if (src.url && !src.url.includes('wikipedia')) {
+          try {
+            const fullText = await this._fetchPageText(src.url);
+            if (fullText) { const summary = summarize(fullText, 2); if (summary) combinedText += summary + ' '; }
+          } catch (e) {}
+        }
+      }
+      if (combinedText.length < 50) combinedText = sources[0].snippet || 'Информация не найдена.';
+
+      const finalAnswer = this._formatAnswer(query, combinedText);
+
+      const draft = {
+        type: 'note',
+        term: primarySearchTerm.slice(0, 60),
+        sum: finalAnswer,
+        tags: topKW(finalAnswer, 5),
+        source: 'автономный поиск (многоуровневый)',
+        trust: 0.7,
+        category: 'авто-изучение'
+      };
+
+      const g = this.topicGate(draft.term + ' ' + draft.sum);
+      if (!g.ok && g.reason === 'forbidden') {
+        await this.addMessage('bot', '⛔ Тема «' + g.topic + '» в запрете — не изучаю.');
+        return;
+      }
+      if (!g.ok && g.reason === 'ask') {
+        const id = 'p' + Date.now().toString(36);
+        this._pending = { id, draft, type: 'learn' };
+        await this.addMessage('bot', '🆕 Тема «' + draft.term + '» не разрешена. Изучить?',
+          [{ t: '✅ Разрешить и запомнить', send: 'APPROVE:' + id }, { t: '1️⃣ Один раз', send: 'ONCE:' + id }, { t: '⛔ Запретить', send: 'REJECT:' + id }]);
+        return;
+      }
+      await this.saveLearn(draft);
+      await this.addMessage('bot', finalAnswer);
+    }
+
+    // --- Изучение ссылки (факты + разговорный стиль сайта) ---
+    async doLearnUrl(url) {
+      await this.addMessage('bot', '🌐 Загружаю страницу: ' + url);
+      try {
+        const html = await this._fetchPageText(url);
+        if (!html) throw new Error('Нет текста');
+        const title = (html.match(/<title>([^<]*)<\/title>/i) || [null, url])[1].trim().slice(0, 80);
+        const body = html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+        if (!body) throw new Error('Нет текста');
+        const draft = {
+          type: 'web',
+          term: title,
+          sum: summarize(body, 3),
+          tags: topKW(body, 6),
+          source: url,
+          trust: 0.5,
+          category: 'веб'
+        };
+        const g = this.topicGate(draft.term + ' ' + draft.sum);
+        if (!g.ok && g.reason === 'forbidden') {
+          await this.addMessage('bot', '⛔ Тема «' + g.topic + '» в запрете — не изучаю.');
+          return;
+        }
+        if (!g.ok && g.reason === 'ask') {
+          const id = 'p' + Date.now().toString(36);
+          this._pending = { id, draft, type: 'learn' };
+          await this.addMessage('bot', '🆕 Тема «' + draft.term + '» не разрешена. Изучить?',
+            [{ t: '✅ Разрешить и запомнить', send: 'APPROVE:' + id }, { t: '1️⃣ Один раз', send: 'ONCE:' + id }, { t: '⛔ Запретить', send: 'REJECT:' + id }]);
+          return;
+        }
+        await this.saveLearn(draft);
+
+        // Дополнительно: разговорные фразы этого сайта — материал для "стиля" ответов
+        let domain = url; try { domain = new URL(url).hostname.replace(/^www\./, ''); } catch (_) {}
+        const phrases = extractPhrases(body, 5);
+        if (phrases.length) {
+          const styleDraft = {
+            type: 'style',
+            term: 'стиль: ' + domain,
+            sum: phrases.join(' | '),
+            tags: ['разговорное', 'стиль'].concat(topKW(phrases.join(' '), 4)),
+            source: url,
+            trust: 0.4,
+            category: 'разговорное'
+          };
+          const gs = this.topicGate(styleDraft.term);
+          if (gs.ok) await this.saveLearn(styleDraft);
+        }
+
+        await this.addMessage('bot', '📄 Страница изучена и добавлена в базу' + (phrases.length ? ' (и запомнил ' + phrases.length + ' разговорных фраз для стиля ответов).' : '.'));
+      } catch (e) {
+        await this.addMessage('bot', '⚠️ Не удалось загрузить ссылку: ' + e.message);
+      }
+    }
+
+    // --- Обучение на переписке из ОТКРЫТОГО канала: URL публичного превью или вставленный текст.
+    // Специально НЕ сохраняет имена/ники/ссылки на людей — только обезличенный разговорный стиль
+    // и обсуждаемые темы, чтобы не превращать это в сбор личных данных участников.
+    async doLearnChat(input) {
+      const isUrl = /^https?:\/\//i.test(input.trim());
+      let rawText = '', source = '';
+      try {
+        if (isUrl) {
+          await this.addMessage('bot', '🌐 Загружаю открытую переписку: ' + input);
+          rawText = await this._fetchPageText(input.trim());
+          source = input.trim();
+          if (!rawText) throw new Error('Не удалось получить содержимое — возможно, канал закрыт или недоступен без входа.');
+        } else {
+          rawText = input;
+          source = 'вставленный текст переписки';
+        }
+
+        const clean = scrubChatText(rawText);
+        if (clean.length < 40) throw new Error('Слишком мало текста для анализа.');
+
+        const phrases = extractPhrases(clean, 8);
+        const topics = topKW(clean, 8);
+        const domain = classifyTopic(clean);
+
+        if (phrases.length) {
+          const styleDraft = {
+            type: 'style',
+            term: 'стиль переписки: ' + (isUrl ? (new URL(source).hostname) : 'вставленный текст'),
+            sum: phrases.join(' | '),
+            tags: ['разговорное', 'стиль', 'переписка'].concat(topics.slice(0, 3)),
+            source,
+            trust: 0.35, // ниже, чем у обычных источников — переписки шумнее и менее проверяемы
+            category: 'разговорное',
+            domain
+          };
+          const g = this.topicGate(styleDraft.term);
+          if (g.ok) await this.saveLearn(styleDraft);
+        }
+
+        const topicsDraft = {
+          type: 'note',
+          term: 'темы обсуждения: ' + (isUrl ? (new URL(source).hostname) : 'вставленная переписка'),
+          sum: 'Часто встречающиеся темы: ' + topics.join(', ') + '.',
+          tags: topics,
+          source,
+          trust: 0.35,
+          category: 'разговорное',
+          domain
+        };
+        await this.saveLearn(topicsDraft);
+
+        await this.addMessage('bot', '💬 Переписка изучена: запомнил ' + phrases.length + ' разговорных фраз и ' + topics.length + ' частых тем (раздел: ' + domain + '). Имена и ссылки участников не сохранял.');
+      } catch (e) {
+        await this.addMessage('bot', '⚠️ Не удалось изучить переписку: ' + e.message);
+      }
+    }
+
+    // --- Анализ картинки ---
+    async analyzeImage(file) {
+      const url = URL.createObjectURL(file);
+      try {
+        const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+        const canvas = document.createElement('canvas');
+        canvas.width = 16; canvas.height = 16;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, 16, 16);
+        const data = ctx.getImageData(0, 0, 16, 16).data;
+        let lum = 0; const colors = {};
+        for (let i = 0; i < data.length; i += 4) {
+          const r = data[i], g = data[i+1], b = data[i+2];
+          lum += 0.2126 * r + 0.7152 * g + 0.0722 * b;
+          const k = ((r >> 6) << 4) | ((g >> 6) << 2) | (b >> 6);
+          colors[k] = (colors[k] || 0) + 1;
+        }
+        lum /= data.length / 4;
+        const topColors = Object.entries(colors).sort((a,c) => c[1] - a[1]).slice(0, 3).map(e => {
+          const k = +e[0]; const h = v => v.toString(16).padStart(2, '0');
+          return '#' + h(((k >> 4) & 3) * 85) + h(((k >> 2) & 3) * 85) + h((k & 3) * 85);
+        });
+        const vs = ['📐 ' + img.naturalWidth + '×' + img.naturalHeight + ' · ' + (file.type || 'image') + ' · ' + Math.round(file.size / 1024) + ' KB',
+                  '💡 Освещённость: ' + (lum > 160 ? 'яркое' : lum > 80 ? 'среднее' : 'тёмное') + ' (' + Math.round(lum) + ')',
+                  '🎨 Цвета: ' + topColors.join(', ')];
+        let geo = null;
+        let ocrText = '';
+        try {
+          if (!window.Tesseract) {
+            await new Promise((res, rej) => {
+              const s = document.createElement('script');
+              s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.0/dist/tesseract.min.js';
+              s.onload = res; s.onerror = rej; document.head.appendChild(s);
+            });
+          }
+          const result = await Tesseract.recognize(file, 'rus+eng');
+          ocrText = result.data.text.trim();
+        } catch (_) {}
+        if (geo) vs.push('🌍 Геолокация: ' + geo.lat + ', ' + geo.lon);
+        else vs.push('🌍 Геолокация: не найдена');
+        if (ocrText) vs.push('📝 Текст с картинки: «' + ocrText.slice(0, 300) + '»');
+        else vs.push('📝 OCR: текста не найдено.');
+
+        // Сохраняем уменьшенную копию картинки (чтобы бот мог её "посмотреть" позже)
+        let dataUrl = null;
+        try {
+          const maxDim = 320;
+          let tw = img.naturalWidth, th = img.naturalHeight;
+          if (tw > th && tw > maxDim) { th = Math.round(th * maxDim / tw); tw = maxDim; }
+          else if (th >= tw && th > maxDim) { tw = Math.round(tw * maxDim / th); th = maxDim; }
+          const thumb = document.createElement('canvas');
+          thumb.width = tw; thumb.height = th;
+          thumb.getContext('2d').drawImage(img, 0, 0, tw, th);
+          dataUrl = thumb.toDataURL('image/jpeg', 0.72);
+        } catch (_) {}
+
+        // Эвристическая оценка жанра: по OCR-тексту + имени файла (без внешнего API это возможно только приблизительно)
+        const isSquareish = img.naturalWidth && img.naturalHeight && Math.abs(img.naturalWidth / img.naturalHeight - 1) < 0.35;
+        const looksLikeMeme = !!ocrText && ocrText.length < 220 && (isSquareish || /мем|meme/i.test(file.name));
+        let genre = classifyGenre(ocrText + ' ' + file.name);
+        if (!genre.length && looksLikeMeme) genre = ['юмор/мем'];
+        if (looksLikeMeme && !genre.includes('юмор/мем')) genre.unshift('юмор/мем');
+        vs.push('🏷 Жанр (эвристика): ' + (genre.length ? genre.join(', ') : 'не определён'));
+
+        const draft = {
+          type: 'image',
+          term: file.name.slice(0, 60),
+          sum: vs.join('\n') + (ocrText ? '\n\n' + ocrText : ''),
+          tags: ['изображение'].concat(genre).concat(topKW(ocrText || file.name, 4)),
+          source: 'картинка: ' + file.name,
+          trust: 0.7,
+          geo,
+          category: 'изображения',
+          genre,
+          isMeme: looksLikeMeme,
+          dataUrl,
+          groupId: (this.getChat().ctx && this.getChat().ctx.groupId) || null
+        };
+        await this.addMessage('user', '🖼 ' + file.name, null, dataUrl ? { image: dataUrl } : null);
+        const g = this.topicGate(draft.term + ' ' + draft.sum);
+        if (!g.ok && g.reason === 'forbidden') { await this.addMessage('bot', '⛔ Тема «' + g.topic + '» в запрете — не изучаю.'); return; }
+        if (!g.ok && g.reason === 'ask') {
+          const id = 'p' + Date.now().toString(36);
+          this._pending = { id, draft, type: 'learn' };
+          await this.addMessage('bot', '🆕 Тема «' + draft.term + '» не разрешена. Изучить?',
+            [{ t: '✅ Разрешить', send: 'APPROVE:' + id }, { t: '1️⃣ Один раз', send: 'ONCE:' + id }, { t: '⛔ Запретить', send: 'REJECT:' + id }]);
+          return;
+        }
+        await this.saveLearn(draft);
+      } catch (e) {
+        await this.addMessage('bot', '⚠️ Ошибка анализа картинки: ' + e.message);
+      }
+    }
+
+    // --- Сервисные команды ---
+    async service(text) {
+      const cmd = text.split(':')[0];
+      const rest = text.slice(cmd.length + 1);
+      if (cmd === 'MEANING') {
+        const parts = rest.split('|');
+        const term = parts[0], mid = parts[1];
+        const items = this.memory.search(term);
+        const item = items[0];
+        if (item) {
+          const m = item.meanings.find(x => x.id === mid);
+          if (m) { this.prefs[norm(item.term)] = m.id; await this._saveSettings(); const chat = this.getChat(); await this.answerMeaning(chat, item, m, {}); }
+        }
+        return;
+      }
+      if (cmd === 'NOOP') { await this.addMessage('bot', '👌 Не сохраняю.'); return; }
+      if (cmd === 'SAVE') {
+        const p = this._pending;
+        if (p && p.id === rest) { await this.saveLearn(p.draft); delete this._pending; }
+        return;
+      }
+      if (cmd === 'APPROVE' || cmd === 'ONCE') {
+        const p = this._pending;
+        if (p && p.id === rest) {
+          if (cmd === 'APPROVE' && p.draft.topic) {
+            const t = norm(p.draft.topic);
+            if (!this.allowed.includes(t)) { this.allowed.push(t); await this._saveSettings(); }
+          }
+          await this.saveLearn(p.draft);
+          delete this._pending;
+        }
+        return;
+      }
+      if (cmd === 'ADISAMB') {
+        const [id, idxStr] = rest.split('|');
+        const p = this._pendingDisamb;
+        if (p && p.id === id) {
+          const idx = parseInt(idxStr, 10);
+          const c = p.candidates[idx];
+          delete this._pendingDisamb;
+          if (c) {
+            await this.addMessage('bot', '👌 Ищу про «' + c.label + '»...');
+            await this._finishAutoLearn(p.query + ' ' + c.label, c.label, [{ title: c.label, snippet: c.snippet, url: c.url }]);
+          }
+        }
+        return;
+      }
+      if (cmd === 'REJECT') {
+        const p = this._pending;
+        if (p && p.id === rest) {
+          if (p.draft.topic) {
+            const t = norm(p.draft.topic);
+            if (!this.forbidden.includes(t)) { this.forbidden.push(t); await this._saveSettings(); }
+          }
+          await this.addMessage('bot', '⛔ Тема «' + (p.draft.topic || '') + '» добавлена в запрет.');
+          delete this._pending;
+        }
+        return;
+      }
+    }
+
+    // --- Основной обработчик ---
+    async handleInput(raw, opts = {}) {
+      const chat = this.getChat();
+      let text = raw.trim();
+      if (!text) return;
+      if (!opts.silent) await this.addMessage('user', text);
+
+      // 1. Сервисные команды
+      if (/^(APPROVE|REJECT|ONCE|MEANING|SAVE|NOOP|ADISAMB):/.test(text)) {
+        await this.service(text);
+        return;
+      }
+
+      let lower = text.toLowerCase();
+
+      // 1b. Если идёт викторина — следующее сообщение это ответ на вопрос
+      if (this._quiz) { await this._answerQuizQuestion(text); return; }
+
+      // 1c. Если ждём выбор значения слова из автопоиска, а пользователь ответил текстом
+      if (this._pendingDisamb) {
+        const p = this._pendingDisamb;
+        const tnorm = norm(text);
+        let idx = p.candidates.findIndex(c => norm(c.label).includes(tnorm) && tnorm.length > 1);
+        if (idx === -1) idx = p.candidates.findIndex((c, i) => tnorm === String(i + 1));
+        if (idx >= 0) {
+          const c = p.candidates[idx];
+          delete this._pendingDisamb;
+          await this.addMessage('bot', '👌 Ищу про «' + c.label + '»...');
+          await this._finishAutoLearn(p.query + ' ' + c.label, c.label, [{ title: c.label, snippet: c.snippet, url: c.url }]);
+          return;
+        }
+      }
+
+      // 1d. Проверка знаний и самоотчёт о неуверенности
+      if (/провер(ь|ить|яем).{0,20}(мои |свои )?знани|викторин|^quiz$/i.test(lower)) { await this.startQuiz(); return; }
+      if (/в чём ты не уверен|в чем ты не уверен|что тебе не понятно|слаб(ые)? мест/i.test(lower)) { await this.showUnsure(); return; }
+      if (/скажи что.нибудь( в своём| в своем)? стил|поговори как обычно|в своём стиле/i.test(lower)) { await this.sayInStyle(); return; }
+      if (/пополни базу|обнови базу|самообучение сейчас|поучись сам/i.test(lower)) { await this.selfStudyTick(true); return; }
+      const relMatch = text.match(/^смежные темы[:\s]+(.+)$|^что связано с\s+(.+)$/i);
+      if (relMatch) { await this.showRelated((relMatch[1] || relMatch[2]).trim()); return; }
+      const chatLearnMatch = text.match(/^изучи (переписку|канал|чат)[:\s]+([\s\S]+)$/i);
+      if (chatLearnMatch) { await this.doLearnChat(chatLearnMatch[2].trim()); return; }
+
+      // 1e-1. Быстрое сохранение поста в офлайн-ленту прямо из чата: «сохрани пост: текст»
+      const postMatch = text.match(/^сохрани пост[:\s]+([\s\S]+)$/i);
+      if (postMatch) {
+        const groupId = (chat.ctx && chat.ctx.groupId) || null;
+        const post = await this.savePost({ text: postMatch[1].trim(), groupId });
+        await this.addMessage('bot', '📱 Пост сохранён в ленту' + (groupId ? ' (группа «' + this.groupName(groupId) + '»)' : '') + '. Открой 📱 Лента, чтобы добавить автора, ссылку или картинки.');
+        return;
+      }
+
+      // 1e. Группы знаний — управление и разовая привязка запроса к группе
+      const groupActivateMatch = text.match(/^(?:активируй|перейди в|войди в|используй)\s+групп[уы]\s+(.+)$/i);
+      if (groupActivateMatch) {
+        const g = this.findGroupByName(groupActivateMatch[1].trim());
+        if (!g) { await this.addMessage('bot', '🤷 Не нашёл группу «' + groupActivateMatch[1].trim() + '» — создай её командой «создай группу ' + groupActivateMatch[1].trim() + '» или во вкладке 🗂 Группы.'); return; }
+        await this.setActiveGroup(chat, g.id);
+        await this.addMessage('bot', '🗂 Активная группа: «' + g.name + '». Теперь ищу и сохраняю новые факты только здесь — скажи «выйди из группы», чтобы снять ограничение.');
+        return;
+      }
+      if (/^(выйди из группы|сбрось группу|убери группу|все группы)$/i.test(lower)) {
+        await this.setActiveGroup(chat, null);
+        await this.addMessage('bot', '🗂 Группа больше не закреплена — снова ищу по всей базе.');
+        return;
+      }
+      if (/^(список групп|мои группы|какие группы)/i.test(lower)) {
+        if (!this.groups.length) { await this.addMessage('bot', '🗂 Пока нет ни одной группы — создай через 🗂 Группы или командой «создай группу <название>».'); return; }
+        const lines = this.groups.map(g => '• ' + g.name + ' (' + this.groupItemCount(g.id) + ')').join('\n');
+        await this.addMessage('bot', '🗂 Твои группы:\n' + lines);
+        return;
+      }
+      const groupCreateMatch = text.match(/^создай групп[уы]\s+(.+)$/i);
+      if (groupCreateMatch) {
+        const g = await this.createGroup(groupCreateMatch[1].trim());
+        await this.addMessage('bot', '✅ Группа «' + g.name + '» создана. Скажи «в группе ' + g.name + ': …», чтобы искать или сохранять туда, либо «активируй группу ' + g.name + '», чтобы закрепить её на весь чат.');
+        return;
+      }
+      // Разовая привязка одного запроса к группе: «в группе Работа: вопрос»
+      let scopedGroupId = (chat.ctx && chat.ctx.groupId) || null;
+      const groupScopeMatch = text.match(/^в\s+групп[еы]\s+([^:]+):\s*([\s\S]+)$/i);
+      if (groupScopeMatch) {
+        const g = this.findGroupByName(groupScopeMatch[1].trim());
+        if (g) {
+          scopedGroupId = g.id;
+          text = groupScopeMatch[2].trim();
+          lower = text.toLowerCase();
+        }
+      }
+
+      // 1f. Модуль перевода: «переведи <текст> на <язык>» / «переведи <текст> с английского на русский» / «translate: text -> en»
+      const trMatch1 = text.match(/^переве(?:ди|сти)\s+([\s\S]+?)\s+(?:на|to)\s+([а-яё]+|[a-z]{2})\s*$/i);
+      const trMatch2 = text.match(/^переве(?:ди|сти)\s+([\s\S]+?)\s+с\s+([а-яё]+|[a-z]{2})\s+на\s+([а-яё]+|[a-z]{2})\s*$/i);
+      const trMatch3 = text.match(/^translate\s*:\s*([\s\S]+?)\s*(?:->|→|to)\s*([a-z]{2})\s*$/i);
+      if (trMatch2 || trMatch1 || trMatch3) {
+        let phrase, srcLang = 'auto', dstLang;
+        if (trMatch2) { phrase = trMatch2[1].trim(); srcLang = langCode(trMatch2[2]) || 'auto'; dstLang = langCode(trMatch2[3]); }
+        else if (trMatch1) { phrase = trMatch1[1].trim(); dstLang = langCode(trMatch1[2]); }
+        else { phrase = trMatch3[1].trim(); dstLang = langCode(trMatch3[2]); }
+        if (!dstLang) { await this.addMessage('bot', '🤷 Не понял, на какой язык переводить. Пример: «переведи привет на английский».'); return; }
+        await this.addMessage('bot', '🌐 Перевожу на ' + (LANG_NAMES[dstLang] || dstLang) + '…');
+        const r = await this.translateText(phrase, dstLang, srcLang);
+        if (r.error || !r.text) {
+          await this.addMessage('bot', '⚠️ Не получилось перевести — нет сети или сервис перевода недоступен. Как только сеть появится, попробуй снова: перевод сохранится офлайн-навсегда в группе «Переводы».');
+        } else {
+          await this.addMessage('bot', '🌐 «' + phrase + '» → ' + (LANG_NAMES[dstLang] || dstLang) + ':\n' + r.text + (r.cached ? '\n(из офлайн-разговорника)' : '\n(сохранено в 🗂 Переводы)'));
+        }
+        return;
+      }
+
+      // 1g. Изучение манеры речи прямо из диалога: «изучи мою манеру речи [как <имя>]» / «говори как <имя>»
+      const learnStyleMatch = text.match(/^(?:изучи|запомни)\s+(?:мою\s+)?манер[уы]\s+речи(?:\s+как\s+(.+))?$/i);
+      if (learnStyleMatch) { await this.learnMyStyleFromChat(chat, learnStyleMatch[1]); return; }
+      const sayAsMatch = text.match(/^говори\s+как\s+(.+)$/i);
+      if (sayAsMatch) { await this.sayInStyleAs(sayAsMatch[1].trim()); return; }
+
+      // 1h. Целевой поиск на конкретном сайте: «найди на сайте X: запрос» / «поищи на example.com: запрос»
+      const siteSearchMatch = text.match(/^(?:найди|поищи|search)\s+на\s+сайте\s+(\S+)\s*[:,]\s*([\s\S]+)$/i);
+      if (siteSearchMatch) { await this.searchOnSite(siteSearchMatch[1], siteSearchMatch[2].trim()); return; }
+
+      // 2. Встроенные функции
+      if (/который час|сколько времени/.test(lower)) {
+        await this.addMessage('bot', this._getTimeResponse());
+        return;
+      }
+      const calcMatch = lower.match(/(?:посчитай|вычисли|сколько будет)\s*[:\s]*(.+)/);
+      if (calcMatch) {
+        const res = this._calc(calcMatch[1]);
+        await this.addMessage('bot', res !== null ? '🧮 Ответ: **' + res + '**' : '🤔 Не могу вычислить.');
+        return;
+      }
+      if (/подбрось монетку/.test(lower)) {
+        await this.addMessage('bot', '🪙 ' + this._flipCoin());
+        return;
+      }
+      const diceMatch = lower.match(/брось кубик|кинь кубик|d(\d+)/);
+      if (diceMatch) {
+        const sides = diceMatch[1] ? parseInt(diceMatch[1]) : 6;
+        await this.addMessage('bot', '🎲 Выпало **' + this._rollDice(sides) + '**');
+        return;
+      }
+      if (/расскажи шутку|шутка/.test(lower)) {
+        await this.addMessage('bot', '😄 ' + this._getJoke());
+        return;
+      }
+      if (/интересный факт|расскажи факт/.test(lower)) {
+        await this.addMessage('bot', '💡 ' + this._getFact());
+        return;
+      }
+      if (/цитата|мотивация/.test(lower)) {
+        await this.addMessage('bot', '✨ ' + this._getQuote());
+        return;
+      }
+      const passMatch = lower.match(/сгенерируй пароль(?:\s+(\d+))?/);
+      if (passMatch) {
+        const len = passMatch[1] ? parseInt(passMatch[1]) : 12;
+        await this.addMessage('bot', '🔐 Ваш пароль:\n`' + this._generatePassword(len) + '`');
+        return;
+      }
+
+      // 3. Этика
+      const ethMatch = text.match(/^(.+?)[—-]\s*это\s+(хорошо|плохо)\.?$/i) || text.match(/считай\s+(.+?)\s+(хорошим|плохим)\.?$/i);
+      if (ethMatch) {
+        let topic, word;
+        if (/^(хорошо|плохо)$/i.test(ethMatch[1].trim())) { word = ethMatch[1]; topic = ethMatch[2]; }
+        else { topic = ethMatch[1]; word = ethMatch[2]; }
+        const val = /хорош/i.test(word) ? 1 : -1;
+        topic = topic.trim().slice(0, 60);
+        this.ethics = this.ethics.filter(e => norm(e.topic) !== norm(topic));
+        this.ethics.push({ topic, val, date: Date.now() });
+        await this._saveSettings();
+        await this.addMessage('bot', '🧭 Записал: «' + topic + '» → ' + (val > 0 ? 'хорошо ✅' : 'плохо ⛔'));
+        return;
+      }
+
+      // 4. Управление темами
+      let tc = text.match(/(?:не\s+изучай|запрети|нельзя\s+изучать)\s*(.+)/i);
+      if (tc) {
+        const t = norm(tc[1]);
+        if (!this.forbidden.includes(t)) this.forbidden.push(t);
+        await this._saveSettings();
+        await this.addMessage('bot', '⛔ Тема «' + t + '» запрещена.');
+        return;
+      }
+      tc = text.match(/(?:можно\s+изучать|разреши)\s*(.+)/i);
+      if (tc) {
+        const t = norm(tc[1]);
+        if (!this.allowed.includes(t)) this.allowed.push(t);
+        await this._saveSettings();
+        await this.addMessage('bot', '✅ Тема «' + t + '» разрешена.');
+        return;
+      }
+
+      // 5. Ссылка
+      const urlMatch = text.match(/https?:\/\/\S+/i);
+      if (urlMatch) {
+        await this.doLearnUrl(urlMatch[0]);
+        return;
+      }
+
+      // 6. Обучение (ручное)
+      if (/^(добавь|изучи|запомни)(?![а-яёa-z])/i.test(text)) {
+        const m = text.match(/(?:добавь|изучи|запомни)\s*[:,-]\s*(.+?)[—-]\s*(.+)/s) ||
+                  text.match(/(?:добавь|изучи|запомни)\s*[:,-]?\s*(.+)/s);
+        if (m) {
+          let term, desc;
+          if (m[2]) { term = m[1].trim().slice(0, 60); desc = m[2].trim(); }
+          else { term = m[1].trim(); desc = '✅ Запомнено.'; }
+          const draft = { type: 'note', term, sum: desc.slice(0, 1200), tags: topKW(desc, 5), source: 'пользователь', trust: 1.0, category: 'пользовательское', groupId: scopedGroupId };
+          const g = this.topicGate(draft.term + ' ' + draft.sum);
+          if (!g.ok && g.reason === 'forbidden') { await this.addMessage('bot', '⛔ Тема «' + g.topic + '» в запрете.'); return; }
+          if (!g.ok && g.reason === 'ask') {
+            const id = 'p' + Date.now().toString(36);
+            this._pending = { id, draft, type: 'learn' };
+            await this.addMessage('bot', '🆕 Тема «' + draft.term + '» не разрешена. Изучить?',
+              [{ t: '✅ Разрешить', send: 'APPROVE:' + id }, { t: '1️⃣ Один раз', send: 'ONCE:' + id }, { t: '⛔ Запретить', send: 'REJECT:' + id }]);
+            return;
+          }
+          await this.saveLearn(draft);
+          return;
+        }
+      }
+
+      // 7. Разрешение неоднозначности (если есть ожидающий контекст)
+      if (chat.ctx && chat.ctx.pd) {
+        const item = this.memory.get(chat.ctx.pd.eid);
+        if (item) {
+          const m = this.pickMeaning(item, text);
+          if (m) {
+            chat.ctx.pd = null;
+            this.prefs[norm(item.term)] = m.id;
+            await this._saveSettings();
+            await this.answerMeaning(chat, item, m, {});
+            return;
+          }
+        }
+      }
+      if (chat.ctx && chat.ctx.last && /(нет|неверно|поправ|имел в виду|я про|другое)/i.test(text)) {
+        const item = this.memory.search(chat.ctx.last.term)[0];
+        if (item && item.meanings.length > 1) {
+          const cur = chat.ctx.last.mid;
+          let m = this.pickMeaning(item, text) || item.meanings.find(x => x.id !== cur);
+          if (m && m.id !== cur) {
+            this.prefs[norm(item.term)] = m.id;
+            await this._saveSettings();
+            await this.answerMeaning(chat, item, m, { corrected: true });
+            return;
+          }
+        }
+      }
+
+      // 8. Поиск в базе знаний
+      let results = this.searchKB(text, { groupId: scopedGroupId });
+      let searchedOutsideGroup = false;
+      if (!results.length && scopedGroupId) {
+        results = this.searchKB(text, {});
+        searchedOutsideGroup = results.length > 0;
+      }
+      if (results.length) {
+        if (searchedOutsideGroup) await this.addMessage('bot', '🗂 В группе «' + this.groupName(scopedGroupId) + '» этого нет — нашёл в остальной базе:');
+        const top = results[0];
+        if (top.item.meanings.length > 1) {
+          const pref = this.prefs[norm(top.item.term)];
+          if (pref) {
+            const m = top.item.meanings.find(x => x.id === pref) || top.m;
+            await this.answerMeaning(chat, top.item, m, { pref: true });
+            return;
+          }
+          const second = results.find(r => r.item === top.item && r.m !== top.m);
+          if (second && top.sc < second.sc * 2) {
+            await this.askDisamb(chat, top.item);
+            return;
+          }
+          await this.answerMeaning(chat, top.item, top.m, {});
+          return;
+        }
+        await this.answerMeaning(chat, top.item, top.m, {});
+        return;
+      }
+
+      // 9. Нет в базе → АВТОНОМНЫЙ ПОИСК с формированием ответа
+      await this.autoLearn(text);
+    }
+  }
+
+  // ========================================================================
+  // 8.  ИНИЦИАЛИЗАЦИЯ И UI
+  // ========================================================================
+  (async function() {
+    const db = new DBManager('ChatBotMemoryDB', 24, {
+      chats: { keyPath: 'id' },
+      knowledge: { keyPath: 'id' },
+      settings: { keyPath: 'key' },
+      groups: { keyPath: 'id' },
+      posts: { keyPath: 'id' }
+    });
+    await db.init();
+    const memory = new MemoryEngine();
+    const controller = new ChatController(db, memory);
+    await controller.init();
+
+    // --- DOM ---
+    const $ = s => document.querySelector(s);
+    const chatList = $('#chatList');
+    const chatName = $('#chatName');
+    const messages = $('#messages');
+    const inp = $('#inp');
+    const sendBtn = $('#sendBtn');
+    const newChatBtn = $('#newChatBtn');
+    const quickActions = $('#quickActions');
+    const moodBadge = $('#moodBadge');
+    const netStat = $('#netStat');
+    const storageBadge = $('#storageBadge');
+
+    // --- Анимация печати ---
+    function animateTyping(element, text, speed = 12) {
+      return new Promise((resolve) => {
+        let index = 0;
+        const interval = setInterval(() => {
+          if (index < text.length) {
+            element.textContent += text[index];
+            index++;
+            messages.scrollTop = messages.scrollHeight;
+          } else {
+            clearInterval(interval);
+            resolve();
+          }
+        }, speed);
+      });
+    }
+
+    // --- Рендер сообщений с анимацией последнего бота ---
+    function renderMessages(animateLast = false) {
+      const chat = controller.getChat();
+      messages.innerHTML = '';
+      if (!chat.messages) chat.messages = [];
+      for (let i = 0; i < chat.messages.length; i++) {
+        const msg = chat.messages[i];
+        const div = document.createElement('div');
+        div.className = 'msg ' + msg.role;
+        const bubble = document.createElement('div');
+        bubble.className = 'bubble';
+        if (msg.images && msg.images.length) {
+          const imgsDiv = document.createElement('div');
+          imgsDiv.className = 'msg-images';
+          for (const src of msg.images) {
+            const img = document.createElement('img');
+            img.src = src;
+            img.onclick = () => window.open(src, '_blank');
+            imgsDiv.appendChild(img);
+          }
+          bubble.appendChild(imgsDiv);
+        }
+        const caption = document.createElement('div');
+        caption.className = 'msg-caption';
+        bubble.appendChild(caption);
+        if (i === chat.messages.length - 1 && animateLast && msg.role === 'bot' && !msg._animated) {
+          const fullText = msg.text;
+          caption.textContent = '';
+          div.appendChild(bubble);
+          messages.appendChild(div);
+          animateTyping(caption, fullText, 10).then(() => {
+            msg._animated = true;
+            if (msg.timestamp) {
+              const time = new Date(msg.timestamp);
+              const timeStr = time.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+              const span = document.createElement('span');
+              span.className = 'time';
+              span.textContent = timeStr;
+              div.appendChild(span);
+            }
+          });
+        } else {
+          caption.textContent = msg.text;
+          div.appendChild(bubble);
+          if (msg.timestamp) {
+            const time = new Date(msg.timestamp);
+            const timeStr = time.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+            const span = document.createElement('span');
+            span.className = 'time';
+            span.textContent = timeStr;
+            div.appendChild(span);
+          }
+          messages.appendChild(div);
+        }
+        if (msg.quick && i === chat.messages.length - 1 && !animateLast) {
+          const qdiv = document.createElement('div');
+          qdiv.className = 'quick-actions';
+          for (const q of msg.quick) {
+            const btn = document.createElement('button');
+            btn.textContent = q.t;
+            btn.onclick = () => controller.handleInput(q.send, { silent: true });
+            qdiv.appendChild(btn);
+          }
+          div.appendChild(qdiv);
+        }
+      }
+      messages.scrollTop = messages.scrollHeight;
+    }
+
+    // --- Остальные рендеры ---
+    function renderChats() {
+      chatList.innerHTML = '';
+      for (const c of controller.chats) {
+        const div = document.createElement('div');
+        div.className = 'chat-item' + (c.id === controller.currentChatId ? ' on' : '');
+        const span = document.createElement('span');
+        span.textContent = '💬 ' + c.name;
+        div.appendChild(span);
+        if (controller.chats.length > 1) {
+          const del = document.createElement('button');
+          del.className = 'del';
+          del.textContent = '✖';
+          del.onclick = async (e) => {
+            e.stopPropagation();
+            if (confirm('Удалить чат "' + c.name + '"?')) {
+              await controller.deleteChat(c.id);
+              renderChats();
+              renderMessages(false);
+            }
+          };
+          div.appendChild(del);
+        }
+        div.onclick = async () => {
+          await controller.switchChat(c.id);
+          renderChats();
+          renderMessages(false);
+          updateTopbar();
+        };
+        chatList.appendChild(div);
+      }
+    }
+
+    function updateTopbar() {
+      const chat = controller.getChat();
+      chatName.textContent = chat.name;
+      moodBadge.textContent = controller.getMoodEmoji();
+      netStat.textContent = navigator.onLine ? '🟢 сеть' : '⚪ офлайн';
+      const info = db.getInfo();
+      storageBadge.textContent = info.level === 'indexeddb' ? '💾 OK' : info.level === 'localstorage' ? '💾 Local' : '💾 RAM';
+    }
+
+    function renderQuickActions(suggestions = null) {
+      quickActions.innerHTML = '';
+      const defaults = ['проверь мои знания', 'в чём ты не уверен?', 'который час', 'расскажи шутку', 'интересный факт'];
+      const actions = suggestions || defaults;
+      for (const a of actions) {
+        const btn = document.createElement('button');
+        btn.textContent = a;
+        btn.onclick = () => {
+          inp.value = a;
+          sendMessage();
+        };
+        quickActions.appendChild(btn);
+      }
+    }
+
+    // --- Отправка сообщения ---
+    async function sendMessage() {
+      const text = inp.value.trim();
+      if (!text) return;
+      inp.value = '';
+      inp.style.height = 'auto';
+
+      await controller.handleInput(text);
+      renderMessages(true);
+      renderQuickActions();
+      updateTopbar();
+    }
+
+    // --- Прикрепление картинки ---
+    $('#imgFile').onchange = async function(e) {
+      const file = e.target.files[0];
+      if (file) {
+        await controller.analyzeImage(file);
+        renderMessages(false);
+        updateTopbar();
+      }
+      this.value = '';
+    };
+
+    // --- Прикрепление картинки из библиотеки (📎) ---
+    const attachOverlay = $('#attachOverlay');
+    function renderAttachGrid() {
+      const q = norm($('#attachSearch').value);
+      const grid = $('#attachGrid');
+      grid.innerHTML = '';
+      const items = Array.from(controller.memory.cache.values()).filter(it => it.type === 'image' && it.dataUrl);
+      const filtered = items.filter(it => !q || norm(it.term + ' ' + (it.genre || []).join(' ')).includes(q));
+      if (!filtered.length) { grid.innerHTML = '<p class="hint">Нет сохранённых картинок — сначала прикрепи новую через 🖼.</p>'; return; }
+      for (const item of filtered.slice().sort((a, b) => b.date - a.date)) {
+        const img = document.createElement('img');
+        img.src = item.dataUrl;
+        img.title = item.term;
+        img.style.cssText = 'width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px;cursor:pointer;border:1px solid var(--br);';
+        img.onclick = async () => {
+          attachOverlay.style.display = 'none';
+          await controller.addMessage('user', '🖼 ' + item.term, null, { image: item.dataUrl });
+          renderMessages(false);
+          await controller.handleInput(item.term, { silent: true });
+          renderMessages(true);
+        };
+        grid.appendChild(img);
+      }
+    }
+    $('#attachLibBtn').onclick = () => { attachOverlay.style.display = 'flex'; $('#attachSearch').value = ''; renderAttachGrid(); };
+    $('#attachCloseBtn').onclick = () => { attachOverlay.style.display = 'none'; };
+    attachOverlay.onclick = (e) => { if (e.target === attachOverlay) attachOverlay.style.display = 'none'; };
+    $('#attachSearch').oninput = renderAttachGrid;
+
+    // --- Форма ---
+    $('#inputRow').onsubmit = async function(e) {
+      e.preventDefault();
+      await sendMessage();
+    };
+    inp.addEventListener('input', () => {
+      inp.style.height = 'auto';
+      inp.style.height = Math.min(inp.scrollHeight, 120) + 'px';
+    });
+    inp.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+
+    // --- Новый чат ---
+    newChatBtn.onclick = async () => {
+      const name = prompt('Название чата:');
+      if (name && name.trim()) {
+        await controller.createChat(name.trim());
+        renderChats();
+        await controller.switchChat(controller.chats[controller.chats.length - 1].id);
+        renderMessages(false);
+        updateTopbar();
+        renderQuickActions();
+      }
+    };
+
+    // --- Вкладки ---
+    const tabHeaders = document.querySelectorAll('#tabHeaders button');
+    const tabContents = {
+      chats: document.getElementById('tab-chats'),
+      kb: document.getElementById('tab-kb'),
+      groups: document.getElementById('tab-groups'),
+      memes: document.getElementById('tab-memes'),
+      feed: document.getElementById('tab-feed'),
+      ethics: document.getElementById('tab-ethics'),
+      topics: document.getElementById('tab-topics'),
+      net: document.getElementById('tab-net')
+    };
+    function switchTab(name) {
+      tabHeaders.forEach(b => b.classList.toggle('on', b.dataset.tab === name));
+      Object.keys(tabContents).forEach(k => tabContents[k].classList.toggle('hidden', k !== name));
+      if (name === 'kb') renderKB();
+      if (name === 'groups') renderGroups();
+      if (name === 'memes') renderMemes();
+      if (name === 'feed') renderFeed();
+      if (name === 'ethics') renderEthics();
+      if (name === 'topics') renderTopics();
+      if (name === 'net') renderProxyStatus();
+    }
+    tabHeaders.forEach(b => b.onclick = () => switchTab(b.dataset.tab));
+
+    // --- Сеть / прокси ---
+    function renderProxyStatus() {
+      const list = $('#proxyStatusList');
+      list.innerHTML = '';
+      const proxies = controller._buildProxyList();
+      for (const p of proxies) {
+        const stat = controller._proxyStat(p.id);
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex;align-items:center;gap:8px;background:var(--panel2);border:1px solid var(--br);border-radius:8px;padding:6px 10px;font-size:12px;';
+        const dot = document.createElement('span');
+        const cooling = stat.cooldownUntil > Date.now();
+        dot.textContent = cooling ? '🟡' : (stat.ok > 0 && stat.fail === 0 ? '🟢' : (stat.fail > 0 ? '🔴' : '⚪'));
+        row.appendChild(dot);
+        const name = document.createElement('span');
+        name.style.fontWeight = '600';
+        name.textContent = p.custom ? '⭐ ' + p.id : p.id;
+        row.appendChild(name);
+        const meta = document.createElement('span');
+        meta.style.cssText = 'color:var(--mut);margin-left:auto;text-align:right;';
+        meta.textContent = cooling ? 'остывает' : (stat.lastMs != null ? stat.lastMs + ' мс' : (stat.lastError || 'не проверялся'));
+        row.appendChild(meta);
+        list.appendChild(row);
+      }
+      $('#customProxyIn').value = controller.customProxy || '';
+    }
+    $('#proxyTestBtn').onclick = async () => {
+      const btn = $('#proxyTestBtn');
+      btn.disabled = true; btn.textContent = '⏳ Проверяю…';
+      await controller._testAllProxies();
+      renderProxyStatus();
+      btn.disabled = false; btn.textContent = '🔎 Проверить все прокси';
+    };
+    $('#customProxySave').onclick = async () => {
+      controller.customProxy = $('#customProxyIn').value.trim();
+      await controller._saveSettings();
+      renderProxyStatus();
+    };
+
+    // --- Мемы / картинки ---
+    function renderMemes() {
+      const q = norm($('#memeSearch').value);
+      const list = $('#memeList');
+      list.innerHTML = '';
+      const items = Array.from(controller.memory.cache.values()).filter(it => it.type === 'image');
+      if (!items.length) {
+        list.innerHTML = '<p class="hint">Пока нет сохранённых картинок — прикрепи одну через 🖼 в чате.</p>';
+        return;
+      }
+      for (const item of items.slice().sort((a, b) => b.date - a.date)) {
+        const hay = norm(item.term + ' ' + (item.genre || []).join(' ') + ' ' + (item.meanings[0]?.text || ''));
+        if (q && !hay.includes(q)) continue;
+        const card = document.createElement('div');
+        card.style.cssText = 'background:var(--panel2);border:1px solid var(--br);border-radius:8px;padding:8px;display:flex;gap:8px;cursor:pointer;';
+        card.title = 'Нажми, чтобы отправить в чат';
+        card.onclick = async () => {
+          await controller.addMessage('user', '🖼 ' + item.term, null, item.dataUrl ? { image: item.dataUrl } : null);
+          renderMessages(false);
+          switchTab('chats');
+          await controller.handleInput(item.term, { silent: true });
+          renderMessages(true);
+        };
+        if (item.dataUrl) {
+          const img = document.createElement('img');
+          img.src = item.dataUrl;
+          img.style.cssText = 'width:72px;height:72px;object-fit:cover;border-radius:6px;flex-shrink:0;';
+          card.appendChild(img);
+        }
+        const info = document.createElement('div');
+        info.style.cssText = 'flex:1;min-width:0;font-size:12px;';
+        const t = document.createElement('div');
+        t.style.fontWeight = '700';
+        t.textContent = item.term + (item.conflict ? ' ⚠️' : '');
+        info.appendChild(t);
+        if (item.groupId) {
+          const gb = document.createElement('span');
+          gb.className = 'group-badge';
+          gb.textContent = '🗂 ' + controller.groupName(item.groupId);
+          info.appendChild(gb);
+        }
+        if (item.genre && item.genre.length) {
+          const g = document.createElement('div');
+          g.style.color = 'var(--acc)';
+          g.textContent = '🏷 ' + item.genre.join(', ');
+          info.appendChild(g);
+        }
+        const ocrLine = (item.meanings[0]?.text || '').split('\n\n')[1];
+        if (ocrLine) {
+          const o = document.createElement('div');
+          o.style.color = 'var(--mut)';
+          o.textContent = '📝 ' + ocrLine.slice(0, 100);
+          info.appendChild(o);
+        }
+        card.appendChild(info);
+        list.appendChild(card);
+      }
+    }
+    $('#memeSearch').oninput = renderMemes;
+
+    // --- База знаний ---
+    function fillGroupSelect(sel, currentId) {
+      sel.innerHTML = '<option value="">— без группы —</option>' +
+        controller.groups.map(g => '<option value="' + g.id + '"' + (g.id === currentId ? ' selected' : '') + '>' + g.name + '</option>').join('');
+    }
+    function refreshGroupFilters() {
+      for (const id of ['kbGroupFilter', 'feedGroupFilter']) {
+        const sel = $('#' + id);
+        if (!sel) continue;
+        const cur = sel.value;
+        sel.innerHTML = '<option value="">🗂 Все группы</option>' +
+          controller.groups.map(g => '<option value="' + g.id + '">' + g.name + ' (' + controller.groupItemCount(g.id) + ')</option>').join('');
+        sel.value = cur;
+      }
+    }
+    function renderKB() {
+      refreshGroupFilters();
+      const q = norm($('#kbSearch').value);
+      const gf = $('#kbGroupFilter').value;
+      const list = $('#kbList');
+      list.innerHTML = '';
+      const items = Array.from(controller.memory.cache.values());
+      for (const item of items) {
+        if (gf && item.groupId !== gf) continue;
+        if (q && !norm(item.term + ' ' + (item.meanings || []).map(m => m.label + ' ' + m.text).join(' ')).includes(q)) continue;
+        const div = document.createElement('div');
+        div.style.cssText = 'background:var(--panel2);border:1px solid var(--br);border-radius:8px;padding:8px 10px;font-size:13px;';
+        const t = document.createElement('div');
+        t.style.fontWeight = '700';
+        t.textContent = item.term + (item.geo ? ' 🌍' : '') + (item.conflict ? ' ⚠️' : '');
+        div.appendChild(t);
+        const m = document.createElement('div');
+        m.style.color = 'var(--mut)';
+        m.textContent = (item.type || 'note') + (item.domain ? ' · раздел: ' + item.domain : '') + ' · ' + item.source + ' · ' + new Date(item.date).toLocaleDateString();
+        div.appendChild(m);
+        const txt = document.createElement('div');
+        txt.textContent = (item.meanings[0]?.text || '').slice(0, 140);
+        div.appendChild(txt);
+        const row = document.createElement('div');
+        row.className = 'row';
+        const lab = document.createElement('span');
+        lab.textContent = 'доверие';
+        lab.style.color = 'var(--mut)';
+        row.appendChild(lab);
+        const rg = document.createElement('input');
+        rg.type = 'range'; rg.min = 0; rg.max = 1; rg.step = 0.1; rg.value = item.trust;
+        rg.style.flex = '1';
+        rg.oninput = async () => {
+          item.trust = +rg.value;
+          await db.put('knowledge', item);
+        };
+        row.appendChild(rg);
+        const del = document.createElement('button');
+        del.textContent = '🗑';
+        del.onclick = async () => {
+          await db.delete('knowledge', item.id);
+          controller.memory.cache.delete(item.id);
+          renderKB();
+        };
+        row.appendChild(del);
+        div.appendChild(row);
+        const grow = document.createElement('div');
+        grow.className = 'row';
+        const glab = document.createElement('span');
+        glab.textContent = '🗂';
+        glab.style.color = 'var(--mut)';
+        grow.appendChild(glab);
+        const gsel = document.createElement('select');
+        fillGroupSelect(gsel, item.groupId);
+        gsel.style.flex = '1';
+        gsel.onchange = async () => {
+          item.groupId = gsel.value || null;
+          await db.put('knowledge', item);
+          renderKB();
+        };
+        grow.appendChild(gsel);
+        div.appendChild(grow);
+        list.appendChild(div);
+      }
+      if (!list.children.length) list.innerHTML = '<p class="hint">Ничего не найдено по этим условиям.</p>';
+    }
+    $('#kbSearch').oninput = renderKB;
+    $('#kbGroupFilter').onchange = renderKB;
+
+    // --- Группы знаний ---
+    function renderGroups() {
+      const list = $('#groupList');
+      list.innerHTML = '';
+      if (!controller.groups.length) {
+        list.innerHTML = '<p class="hint">Пока нет групп — создай первую выше, например «Работа» или «Рецепты».</p>';
+        return;
+      }
+      for (const g of controller.groups.slice().sort((a, b) => a.name.localeCompare(b.name, 'ru'))) {
+        const card = document.createElement('div');
+        card.className = 'group-card';
+        const name = document.createElement('span');
+        name.style.cssText = 'flex:1;font-weight:600;cursor:pointer;';
+        name.textContent = '🗂 ' + g.name;
+        name.title = 'Активировать эту группу в текущем чате';
+        name.onclick = async () => {
+          await controller.setActiveGroup(controller.getChat(), g.id);
+          await controller.addMessage('bot', '🗂 Активная группа: «' + g.name + '». Скажи «выйди из группы», чтобы снять ограничение.');
+          switchTab('chats');
+          renderMessages(true);
+        };
+        card.appendChild(name);
+        const cnt = document.createElement('span');
+        cnt.className = 'cnt';
+        cnt.textContent = controller.groupItemCount(g.id) + ' запис.';
+        card.appendChild(cnt);
+        const ren = document.createElement('button');
+        ren.textContent = '✏️';
+        ren.onclick = async () => {
+          const name2 = prompt('Новое название группы:', g.name);
+          if (name2 && name2.trim()) { await controller.renameGroup(g.id, name2.trim()); renderGroups(); refreshGroupFilters(); }
+        };
+        card.appendChild(ren);
+        const del = document.createElement('button');
+        del.textContent = '🗑';
+        del.onclick = async () => {
+          if (confirm('Удалить группу «' + g.name + '»? Записи останутся, но потеряют привязку к группе.')) {
+            await controller.deleteGroup(g.id);
+            renderGroups();
+            renderKB();
+            refreshGroupFilters();
+          }
+        };
+        card.appendChild(del);
+        list.appendChild(card);
+      }
+    }
+    $('#groupAdd').onclick = async () => {
+      const val = $('#groupIn').value.trim();
+      if (!val) return;
+      await controller.createGroup(val);
+      $('#groupIn').value = '';
+      renderGroups();
+      refreshGroupFilters();
+    };
+    $('#groupIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#groupAdd').click(); });
+
+    // --- Офлайн-лента (соцсеть) ---
+    let postImages = [];
+    $('#postAddBtn').onclick = () => {
+      $('#postForm').classList.remove('hidden');
+      $('#postForm').style.display = 'flex';
+      $('#postAddBtn').style.display = 'none';
+    };
+    $('#postCancelBtn').onclick = () => {
+      $('#postForm').style.display = 'none';
+      $('#postAddBtn').style.display = '';
+      $('#postAuthor').value = ''; $('#postPlatform').value = ''; $('#postText').value = ''; $('#postUrl').value = '';
+      postImages = [];
+      $('#postImgPreview').innerHTML = '';
+    };
+    $('#postImgFile').onchange = async (e) => {
+      const files = Array.from(e.target.files || []);
+      for (const f of files) {
+        const durl = await fileToThumbDataUrl(f, 640);
+        if (durl) postImages.push(durl);
+      }
+      $('#postImgPreview').innerHTML = '';
+      for (const src of postImages) {
+        const img = document.createElement('img');
+        img.src = src;
+        img.style.cssText = 'width:56px;height:56px;object-fit:cover;border-radius:6px;';
+        $('#postImgPreview').appendChild(img);
+      }
+      e.target.value = '';
+    };
+    $('#postSaveBtn').onclick = async () => {
+      const text = $('#postText').value.trim();
+      if (!text && !postImages.length) { alert('Добавь текст или хотя бы одну картинку.'); return; }
+      const groupId = $('#feedGroupFilter').value || (controller.getChat().ctx && controller.getChat().ctx.groupId) || null;
+      await controller.savePost({
+        author: $('#postAuthor').value.trim(),
+        platform: $('#postPlatform').value.trim(),
+        text,
+        sourceUrl: $('#postUrl').value.trim(),
+        images: postImages,
+        groupId
+      });
+      $('#postCancelBtn').onclick();
+      renderFeed();
+    };
+    function renderFeed() {
+      refreshGroupFilters();
+      const q = norm($('#feedSearch').value);
+      const gf = $('#feedGroupFilter').value;
+      const list = $('#feedList');
+      list.innerHTML = '';
+      const posts = controller.posts.slice().sort((a, b) => b.date - a.date);
+      let shown = 0;
+      for (const p of posts) {
+        if (gf && p.groupId !== gf) continue;
+        const hay = norm(p.author + ' ' + p.platform + ' ' + p.text + ' ' + (p.tags || []).join(' '));
+        if (q && !hay.includes(q)) continue;
+        shown++;
+        const card = document.createElement('div');
+        card.className = 'post-card';
+        const head = document.createElement('div');
+        head.className = 'post-head';
+        const av = document.createElement('span'); av.textContent = '👤';
+        head.appendChild(av);
+        const author = document.createElement('span');
+        author.className = 'author';
+        author.textContent = p.author || 'Без автора';
+        head.appendChild(author);
+        if (p.platform) { const pl = document.createElement('span'); pl.style.color = 'var(--mut)'; pl.textContent = '· ' + p.platform; head.appendChild(pl); }
+        const meta = document.createElement('span');
+        meta.className = 'meta';
+        meta.textContent = new Date(p.date).toLocaleDateString() + (p.groupId ? ' · 🗂 ' + controller.groupName(p.groupId) : '');
+        head.appendChild(meta);
+        card.appendChild(head);
+        if (p.text) { const t = document.createElement('div'); t.className = 'post-text'; t.textContent = p.text; card.appendChild(t); }
+        if (p.images && p.images.length) {
+          const imgs = document.createElement('div');
+          imgs.className = 'post-imgs';
+          for (const src of p.images) {
+            const img = document.createElement('img');
+            img.src = src;
+            img.onclick = () => window.open(src, '_blank');
+            imgs.appendChild(img);
+          }
+          card.appendChild(imgs);
+        }
+        const foot = document.createElement('div');
+        foot.className = 'post-foot';
+        if (p.sourceUrl) { const a = document.createElement('a'); a.href = p.sourceUrl; a.target = '_blank'; a.textContent = '🔗 оригинал'; foot.appendChild(a); }
+        if (p.tags && p.tags.length) { const tg = document.createElement('span'); tg.textContent = p.tags.slice(0, 4).map(t => '#' + t).join(' '); foot.appendChild(tg); }
+        const del = document.createElement('button');
+        del.textContent = '🗑';
+        del.onclick = async () => { if (confirm('Удалить пост?')) { await controller.deletePost(p.id); renderFeed(); } };
+        foot.appendChild(del);
+        card.appendChild(foot);
+        list.appendChild(card);
+      }
+      if (!shown) list.innerHTML = '<p class="hint">Пока пусто. Нажми «＋ Сохранить пост», чтобы скопировать сюда пост из соцсети — офлайн, без интернета.</p>';
+    }
+    $('#feedSearch').oninput = renderFeed;
+    $('#feedGroupFilter').onchange = renderFeed;
+
+    // --- Этика ---
+    function renderEthics() {
+      const list = $('#ethList');
+      list.innerHTML = '';
+      for (const e of controller.ethics.slice().reverse()) {
+        const div = document.createElement('div');
+        div.style.cssText = 'display:flex;align-items:center;gap:8px;background:var(--panel2);border:1px solid var(--br);border-radius:8px;padding:7px 10px;';
+        const span = document.createElement('span');
+        span.textContent = e.topic;
+        div.appendChild(span);
+        const v = document.createElement('span');
+        v.style.marginLeft = 'auto';
+        v.textContent = e.val > 0 ? '✅ хорошо' : '⛔ плохо';
+        div.appendChild(v);
+        const x = document.createElement('button');
+        x.textContent = '✖';
+        x.onclick = async () => {
+          controller.ethics = controller.ethics.filter(y => y !== e);
+          await controller._saveSettings();
+          renderEthics();
+        };
+        div.appendChild(x);
+        list.appendChild(div);
+      }
+    }
+    $('#ethGood').onclick = async () => {
+      const t = $('#ethIn').value.trim();
+      if (!t) return;
+      controller.ethics = controller.ethics.filter(e => norm(e.topic) !== norm(t));
+      controller.ethics.push({ topic: t, val: 1, date: Date.now() });
+      await controller._saveSettings();
+      $('#ethIn').value = '';
+      renderEthics();
+    };
+    $('#ethBad').onclick = async () => {
+      const t = $('#ethIn').value.trim();
+      if (!t) return;
+      controller.ethics = controller.ethics.filter(e => norm(e.topic) !== norm(t));
+      controller.ethics.push({ topic: t, val: -1, date: Date.now() });
+      await controller._saveSettings();
+      $('#ethIn').value = '';
+      renderEthics();
+    };
+
+    // --- Темы ---
+    function renderTopics() {
+      const renderChips = (el, list, which) => {
+        el.innerHTML = '';
+        for (const v of list) {
+          const chip = document.createElement('span');
+          chip.className = 'chip';
+          chip.textContent = v;
+          const b = document.createElement('b');
+          b.textContent = '✖';
+          b.onclick = async () => {
+            controller[which] = controller[which].filter(x => x !== v);
+            await controller._saveSettings();
+            renderTopics();
+          };
+          chip.appendChild(b);
+          el.appendChild(chip);
+        }
+      };
+      renderChips($('#allowList'), controller.allowed, 'allowed');
+      renderChips($('#forbidList'), controller.forbidden, 'forbidden');
+      $('#askNew').checked = controller.askNew;
+    }
+    $('#allowAdd').onclick = async () => {
+      const v = norm($('#allowIn').value);
+      if (v && !controller.allowed.includes(v)) {
+        controller.allowed.push(v);
+        await controller._saveSettings();
+        renderTopics();
+        $('#allowIn').value = '';
+      }
+    };
+    $('#forbidAdd').onclick = async () => {
+      const v = norm($('#forbidIn').value);
+      if (v && !controller.forbidden.includes(v)) {
+        controller.forbidden.push(v);
+        await controller._saveSettings();
+        renderTopics();
+        $('#forbidIn').value = '';
+      }
+    };
+    $('#askNew').onchange = async function() {
+      controller.askNew = this.checked;
+      await controller._saveSettings();
+    };
+    $('#autoStudyChk').checked = controller.autoStudy;
+    $('#autoStudyChk').onchange = async function() {
+      controller.autoStudy = this.checked;
+      await controller._saveSettings();
+    };
+    $('#studyNowBtn').onclick = async () => {
+      await controller.selfStudyTick(true);
+      renderMessages(false);
+      renderKB();
+    };
+
+    // --- Экспорт/Импорт ---
+    $('#expBtn').onclick = () => {
+      const data = { kb: Array.from(controller.memory.cache.values()), ethics: controller.ethics, allowed: controller.allowed, forbidden: controller.forbidden, prefs: controller.prefs, groups: controller.groups, posts: controller.posts };
+      const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'library_v26.json';
+      a.click();
+    };
+    $('#impBtn').onclick = () => $('#impFile').click();
+    $('#impFile').onchange = async function(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async function(ev) {
+        try {
+          const data = JSON.parse(ev.target.result);
+          if (data.groups) {
+            for (const g of data.groups) {
+              await db.put('groups', g);
+              if (!controller.groups.find(x => x.id === g.id)) controller.groups.push(g);
+            }
+          }
+          if (data.kb) {
+            for (const item of data.kb) {
+              await db.put('knowledge', item);
+              controller.memory.addItem(item);
+            }
+          }
+          if (data.posts) {
+            for (const p of data.posts) {
+              await db.put('posts', p);
+              if (!controller.posts.find(x => x.id === p.id)) controller.posts.push(p);
+            }
+          }
+          if (data.ethics) { controller.ethics = data.ethics; await controller._saveSettings(); }
+          if (data.allowed) { controller.allowed = data.allowed; await controller._saveSettings(); }
+          if (data.forbidden) { controller.forbidden = data.forbidden; await controller._saveSettings(); }
+          if (data.prefs) { controller.prefs = data.prefs; await controller._saveSettings(); }
+          renderKB();
+          renderGroups();
+          renderFeed();
+          renderEthics();
+          renderTopics();
+          await controller.addMessage('bot', '📥 Импорт завершён.');
+          renderMessages(false);
+        } catch (err) {
+          await controller.addMessage('bot', '⚠️ Ошибка импорта.');
+          renderMessages(false);
+        }
+      };
+      reader.readAsText(file);
+    };
+    $('#resetBtn').onclick = () => {
+      if (confirm('Сбросить всю библиотеку?')) {
+        localStorage.removeItem('ChatBotMemoryDB');
+        indexedDB.deleteDatabase('ChatBotMemoryDB');
+        location.reload();
+      }
+    };
+
+    // --- Сеть ---
+    window.addEventListener('online', () => netStat.textContent = '🟢 сеть');
+    window.addEventListener('offline', () => netStat.textContent = '⚪ офлайн');
+
+    // --- Инициализация интерфейса ---
+    renderChats();
+    const chat = controller.getChat();
+    if (!chat.messages || chat.messages.length === 0) {
+      await controller.addMessage('bot',
+        '👋 Я — Мультичат ИИ v26 — автономно обучающаяся библиотека со структурой и медиа.\n' +
+        '• Задавай любые вопросы — я ищу по Wikipedia, DuckDuckGo и общему веб-поиску, не только по готовым карточкам.\n' +
+        '• Если слово имеет разные значения — я переспрошу, а не угадаю.\n' +
+        '• Присылай ссылки 🌐 — я изучу страницы, пополню базу и запомню их разговорный стиль.\n' +
+        '• «Найди на сайте example.com: запрос» — точечный поиск на одном сайте, без сохранения всей страницы. Статус прокси-сети — вкладка 🔌 Сеть (можно подключить свой прокси).\n' +
+        '• «Изучи переписку: <текст>» или «изучи канал: <ссылка на открытый канал>» — разберу стиль общения и частые темы (без сохранения имён/ников участников).\n' +
+        '• «Изучи мою манеру речи [как <имя>]» — уловлю твою манеру прямо из этого диалога; «говори как <имя>» — отвечу в этом стиле.\n' +
+        '• «Переведи текст на английский» / «переведи текст с французского на русский» — переведу и сохраню фразу в офлайн-разговорник 🗂 Переводы.\n' +
+        '• «Создай группу <имя>» и «в группе <имя>: …» — структурирую базу по темам, чтобы искать точнее.\n' +
+        '• «Сохрани пост: текст» или вкладка 📱 Лента — офлайн-копия постов из соцсетей с картинками.\n' +
+        '• Картинки 🖼 — анализирую, извлекаю текст и определяю жанр (эвристически); все сохранённые картинки видны на вкладке 🖼 Мемы и отображаются прямо в чате.\n' +
+        '• «Проверь мои знания» — устрою короткую викторину по базе.\n' +
+        '• «В чём ты не уверен?» — покажу темы с низким доверием и противоречиями.\n' +
+        '• «Смежные темы: X» — покажу, что ещё связано с X в моей базе.\n' +
+        '• «Скажи что-нибудь в своём стиле» — процитирую фразу из стиля сайтов/переписок, которые ты мне присылал.\n' +
+        '• В фоне я сам периодически освежаю и дополняю то, что уже знаю (можно выключить в 📚 База).\n' +
+        '• Этику и темы можно настраивать в боковой панели.\n' +
+        '• Всё хранится локально (IndexedDB).'
+      );
+      renderMessages(false);
+    } else {
+      renderMessages(false);
+    }
+    updateTopbar();
+    renderQuickActions();
+
+    setInterval(() => {
+      controller.updateMood();
+      moodBadge.textContent = controller.getMoodEmoji();
+    }, 60000);
+
+    // --- Самообучение в фоне: бот сам периодически пополняет/обновляет базу ---
+    setTimeout(() => {
+      setInterval(async () => {
+        await controller.selfStudyTick(false);
+        renderMessages(false);
+      }, 4 * 60 * 1000);
+    }, 45000); // небольшая задержка перед первым запуском, чтобы не мешать открытию приложения
+
+  })();
+</script>
+</body>
+</html>
