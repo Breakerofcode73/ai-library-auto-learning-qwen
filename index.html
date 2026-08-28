@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>🧠 Мультичат ИИ v26 — офлайн-библиотека знаний и медиа</title>
+  <title>🧠 Мультичат ИИ v27 — офлайн-библиотека знаний и медиа</title>
   <style>
     /* ===== Глобальные переменные ===== */
     :root {
@@ -288,7 +288,7 @@
   <!-- ====== Боковая панель ====== -->
   <aside class="sidebar">
     <div class="sidebar-header">
-      <h1>🧠 Мультичат <span class="ver">v26</span></h1>
+      <h1>🧠 Мультичат <span class="ver">v27</span></h1>
       <span id="storageBadge" style="font-size:12px; background:var(--panel2); padding:2px 8px; border-radius:12px;">💾</span>
     </div>
     <div class="tabs" id="tabHeaders">
@@ -389,6 +389,18 @@
       </div>
       <p class="hint">Шаблон: <code>{url}</code> — адрес будет закодирован (encodeURIComponent), <code>{raw}</code> — вставлен как есть (для прокси вида «proxy/https://site.com»). Оставь пустым, чтобы пользоваться только общими прокси.</p>
       <p class="hint">Команды в чате: «найди на сайте example.com: запрос» — точечный поиск по одному сайту; просто вставь ссылку — бот загрузит страницу целиком и добавит в базу.</p>
+
+      <h3>⚙️ Параметры автопоиска</h3>
+      <p class="hint">Что использовать, когда бот сам ищет ответ (autoLearn), и на каких сайтах искать в первую очередь.</p>
+      <label class="hint row" style="gap:4px;"><input type="checkbox" id="cfgWiki" style="flex:0;" /> Wikipedia</label>
+      <label class="hint row" style="gap:4px;"><input type="checkbox" id="cfgDDG" style="flex:0;" /> DuckDuckGo (карточки-ответы)</label>
+      <label class="hint row" style="gap:4px;"><input type="checkbox" id="cfgGeneralWeb" style="flex:0;" /> Общий веб-поиск (весь открытый интернет)</label>
+      <div class="row" style="align-items:center;">
+        <span class="hint" style="flex:0;">Источников на ответ:</span>
+        <input id="cfgMaxSources" type="number" min="1" max="10" style="width:60px;" />
+      </div>
+      <textarea id="cfgSites" placeholder="Предпочитаемые сайты, по одному на строку (например: ru.wikipedia.org, habr.com) — если заполнено, общий веб-поиск сначала ищет только на них" style="width:100%;min-height:50px;margin-top:4px;"></textarea>
+      <button id="cfgSaveBtn" class="btn-wide" style="margin-top:4px;">💾 Сохранить параметры поиска</button>
     </div>
   </aside>
 
@@ -517,10 +529,15 @@
     for(const x of e) if(s.endsWith(x)) { s=s.slice(0,-x.length); break; }
     return s.length<2?w.toLowerCase():s;
   }
+  const _tokenizeCache = new Map();
   function tokenize(text) {
+    const cached = _tokenizeCache.get(text);
+    if (cached) return cached;
     const words=text.toLowerCase().match(/[а-яёa-z0-9]{2,}/g)||[];
     const set=new Set();
     for(const w of words) { const cl=w.replace(/[^а-яёa-z]/gi,'').toLowerCase(); if(cl.length>=2) set.add(stemRu(cl)); }
+    if (_tokenizeCache.size > 2000) _tokenizeCache.clear(); // простая защита от неограниченного роста
+    _tokenizeCache.set(text, set);
     return set;
   }
   
@@ -540,6 +557,8 @@
   // Вопросительные/служебные слова — единый список, используется и в поиске по базе,
   // и в автопоиске, чтобы не путать "смысловые" слова запроса со служебными.
   const QUESTION_WORDS = new Set(['что','такое','кто','это','какой','как','где','когда','почему','зачем','который','какая','какое','которые','ли','чем','чему']);
+  // Категории, на которые бот отвечает как собеседник (просто реплика), а не как словарь
+  const SMALLTALK_CATEGORIES = new Set(['приветствия','прощания','благодарности']);
   const QUESTION_STEMS = new Set(Array.from(QUESTION_WORDS).map(w => stemRu(w)));
   // Разговорные слова-паразиты/вежливые обращения, которые часто окружают
   // реальный вопрос в длинных фразах ("скажи пожалуйста, можешь объяснить...")
@@ -690,7 +709,9 @@
     { id:'bye', term:'пока', category:'прощания', meanings:[{id:'m1', label:'прощание', text:'Пока!', tags:['прощание']}] },
     { id:'goodbye', term:'до свидания', category:'прощания', meanings:[{id:'m1', label:'прощание', text:'До свидания!', tags:['прощание']}] },
     { id:'thanks', term:'спасибо', category:'благодарности', meanings:[{id:'m1', label:'благодарность', text:'Пожалуйста!', tags:['благодарность']}] },
-    { id:'who_are_you', term:'кто ты', category:'о боте', meanings:[{id:'m1', label:'о боте', text:'Я — Мультичат ИИ v26, автономно обучающийся бот с группами знаний, галереей и офлайн-лентой. Умею уточнять смысл слов, проверять твои знания и замечать противоречия в своей базе. 🤖', tags:['бот']}] },
+    { id:'how_are_you', term:'как дела', category:'приветствия', meanings:[{id:'m1', label:'приветствие', text:'Всё отлично, спасибо! А у тебя как дела?', tags:['приветствие']}] },
+    { id:'how_are_you2', term:'как ты', category:'приветствия', meanings:[{id:'m1', label:'приветствие', text:'Я в порядке, я же бот 🙂 А у тебя как?', tags:['приветствие']}] },
+    { id:'who_are_you', term:'кто ты', category:'о боте', meanings:[{id:'m1', label:'о боте', text:'Я — Мультичат ИИ v27, автономно обучающийся бот с группами знаний, галереей и офлайн-лентой. Умею уточнять смысл слов, проверять твои знания и замечать противоречия в своей базе. 🤖', tags:['бот']}] },
     { id:'what_can_you_do', term:'что ты умеешь', category:'о боте', meanings:[{id:'m1', label:'о боте', text:'Умею искать информацию в интернете, анализировать картинки, читать ссылки, запоминать факты. Скажи "помощь"!', tags:['возможности']}] },
     { id:'gravity', term:'гравитация', category:'наука', meanings:[{id:'m1', label:'физика', text:'🌍 Гравитация — сила притяжения между объектами с массой. Чем больше масса, тем сильнее притяжение.', tags:['физика']}] },
     { id:'atom', term:'атом', category:'наука', meanings:[{id:'m1', label:'физика', text:'⚛️ Атом — мельчайшая частица элемента, состоящая из ядра (протоны+нейтроны) и электронов.', tags:['физика']}] },
@@ -713,7 +734,7 @@
     { id:'hello_english', term:'привет на английском', category:'языки', meanings:[{id:'m1', label:'языки', text:'🇬🇧 Hello! или Hi!', tags:['языки']}] },
     { id:'mona_lisa', term:'мона лиза', category:'искусство', meanings:[{id:'m1', label:'искусство', text:'🖼️ Мона Лиза — картина Леонардо да Винчи. Самая известная картина в мире!', tags:['искусство']}] },
     { id:'philosophy', term:'философия', category:'философия', meanings:[{id:'m1', label:'философия', text:'🤔 Философия — любовь к мудрости. Наука о фундаментальных вопросах бытия.', tags:['философия']}] },
-    { id:'help', term:'помощь', category:'системные', meanings:[{id:'m1', label:'команды', text:'📖 Команды:\n• "который час" — время\n• "посчитай: 2+2" — калькулятор\n• "расскажи шутку" — юмор\n• "интересный факт" — факты\n• "цитата" — мудрость\n• "брось кубик" — генераторы\n• "запомни: термин — описание" — обучение\n• "создай группу <имя>" / "мои группы" — структура базы\n• "в группе <имя>: вопрос" — искать/сохранять только в группе\n• "активируй группу <имя>" / "выйди из группы" — закрепить группу на чат\n• "переведи текст на английский" — перевод + офлайн-разговорник\n• "изучи мою манеру речи как <имя>" / "говори как <имя>" — обучение манере речи\n• "сохрани пост: текст" или вкладка 📱 Лента — офлайн-копия поста из соцсети\n• "найди на сайте example.com: запрос" — точечный поиск на сайте, вкладка 🔌 Сеть — статус прокси\n• 🖼 — прикрепить новую картинку, 📎 — прикрепить уже сохранённую', tags:['команды']}] },
+    { id:'help', term:'помощь', category:'системные', meanings:[{id:'m1', label:'команды', text:'📖 Команды:\n• "который час" — время\n• "посчитай: 2+2" — калькулятор\n• "расскажи шутку" — юмор\n• "интересный факт" — факты\n• "цитата" — мудрость\n• "брось кубик" — генераторы\n• "запомни: термин — описание" — обучение\n• "создай группу <имя>" / "мои группы" — структура базы\n• "в группе <имя>: вопрос" — искать/сохранять только в группе\n• "активируй группу <имя>" / "выйди из группы" — закрепить группу на чат\n• "переведи текст на английский" — перевод + офлайн-разговорник\n• "изучи мою манеру речи как <имя>" / "говори как <имя>" — обучение манере речи\n• "сохрани пост: текст" или вкладка 📱 Лента — офлайн-копия поста из соцсети\n• "найди на сайте example.com: запрос" — точечный поиск на сайте\n• Вкладка 🔌 Сеть — статус прокси и параметры автопоиска (какие источники использовать, приоритетные сайты)\n• Вкладка 📚 База → ✏️ у любой записи — редактировать текст/теги вручную\n• 🖼 — прикрепить новую картинку, 📎 — прикрепить уже сохранённую', tags:['команды']}] },
     // Неоднозначные
     { id:'twilight', term:'сумерки', category:'астрономия', source:'встроенная база', trust:0.9, date:Date.now(),
       meanings:[
@@ -917,6 +938,8 @@
       this.posts=[];
       this.customProxy='';
       this._proxyStats={};
+      // Настраиваемые параметры поиска: что использовать и на каких сайтах в первую очередь
+      this.searchConfig={ useWiki:true, useDDG:true, useGeneralWeb:true, preferredSites:[], maxSources:5 };
     }
 
     async init() {
@@ -965,6 +988,8 @@
       if(as) this.autoStudy=as.value!==false;
       const cp=settings.find(s=>s.key==='customProxy');
       if(cp) this.customProxy=cp.value||'';
+      const sc=settings.find(s=>s.key==='searchConfig');
+      if(sc) this.searchConfig=Object.assign({}, this.searchConfig, sc.value||{});
       this.updateMood();
     }
 
@@ -976,7 +1001,8 @@
         {key:'askNew', value:this.askNew},
         {key:'prefs', value:this.prefs},
         {key:'autoStudy', value:this.autoStudy},
-        {key:'customProxy', value:this.customProxy}
+        {key:'customProxy', value:this.customProxy},
+        {key:'searchConfig', value:this.searchConfig}
       ];
       for(const s of settings) await this.db.put('settings', s);
     }
@@ -1321,6 +1347,17 @@
     }
 
     async answerMeaning(chat, item, m, opts = {}) {
+      // Разговорные категории (приветствия, прощания, благодарности) отвечаем
+      // как чат-бот — просто текстом реплики, а не карточкой "термин — определение".
+      // Раньше «привет» отвечал в формате словарной статьи с «🔎 Источник: …»,
+      // что и выглядело как «что это такое», а не как обычный ответ на приветствие.
+      if (SMALLTALK_CATEGORIES.has(item.category) && item.meanings.length === 1 && !opts.corrected && !opts.pref) {
+        chat.ctx = chat.ctx || {};
+        chat.ctx.last = { term: item.term, mid: m.id };
+        await this.addMessage('bot', m.text, null, item.dataUrl ? { image: item.dataUrl } : null);
+        return;
+      }
+
       const others = item.meanings.filter(x => x.id !== m.id).map(x => '«' + x.label + '»').join(', ');
       let out = '';
       if (opts.corrected) out += '✅ Поправил: отвечаю как «' + m.label + '». Запомнил твоё предпочтение.\n\n';
@@ -1787,7 +1824,7 @@
       let sources = [];
 
       // 1. DuckDuckGo — с проверкой на неоднозначность (слово с разными смыслами)
-      try {
+      if (this.searchConfig.useDDG) try {
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 8000);
         const ddgUrl = `https://api.duckduckgo.com/?q=${encodeURIComponent(primarySearchTerm)}&format=json&no_html=1&skip_disambig=0`;
@@ -1814,7 +1851,7 @@
       } catch (e) {}
 
       // 2. Wikipedia — по основному термину, с проверкой на страницу-неоднозначность
-      if (sources.length === 0) {
+      if (sources.length === 0 && this.searchConfig.useWiki) {
         sources = await this._wikiSearch(primarySearchTerm, 2);
         const disambSrc = sources.find(s => /\(значения\)/i.test(s.title));
         if (disambSrc) {
@@ -1824,12 +1861,12 @@
         }
       }
       // Если не нашли по основному термину — пробуем по полному запросу
-      if (sources.length === 0 && fullQueryTerm !== primarySearchTerm) {
+      if (sources.length === 0 && this.searchConfig.useWiki && fullQueryTerm !== primarySearchTerm) {
         sources = await this._wikiSearch(fullQueryTerm, 2);
       }
 
       // 3. Прямая загрузка Wikipedia — пробуем разные варианты (включая полный запрос)
-      if (sources.length === 0) {
+      if (sources.length === 0 && this.searchConfig.useWiki) {
         const possibleUrls = [
           'https://ru.wikipedia.org/wiki/' + encodeURIComponent(primarySearchTerm),
           ...contentWords.slice(0, 4).map(w => 'https://ru.wikipedia.org/wiki/' + encodeURIComponent(w)),
@@ -1846,17 +1883,34 @@
         }
       }
 
-      // 4. Общий веб-поиск (не только Wikipedia) — расширяет охват на весь открытый веб
-      if (sources.length === 0) {
-        sources = await this._generalWebSearch(fullQueryTerm || primarySearchTerm, 4);
+      // 4. Общий веб-поиск (не только Wikipedia) — расширяет охват на весь открытый веб.
+      // Если заданы предпочитаемые сайты (⚙️ Поиск), ищем сначала по каждому из них через "site:".
+      if (sources.length === 0 && this.searchConfig.useGeneralWeb) {
+        const sites = (this.searchConfig.preferredSites || []).filter(Boolean);
+        if (sites.length) {
+          for (const site of sites) {
+            const domain = site.replace(/^https?:\/\//, '').split('/')[0];
+            const scopedQuery = domain ? 'site:' + domain + ' ' + (fullQueryTerm || primarySearchTerm) : (fullQueryTerm || primarySearchTerm);
+            const found = await this._generalWebSearch(scopedQuery, 3);
+            sources.push(...found);
+            if (sources.length >= this.searchConfig.maxSources) break;
+          }
+        }
+        if (sources.length === 0) {
+          sources = await this._generalWebSearch(fullQueryTerm || primarySearchTerm, 4);
+        }
       }
 
       if (sources.length === 0) {
-        await this.addMessage('bot', '🤔 Не удалось найти информацию по запросу. Попробуйте переформулировать вопрос.');
+        await this.addMessage('bot', '🤔 Не удалось найти информацию по запросу. Попробуйте переформулировать вопрос' + (this._noSourcesEnabled() ? ' (все источники поиска сейчас выключены в ⚙️ Поиск).' : '.'));
         return;
       }
 
-      await this._finishAutoLearn(query, primarySearchTerm, sources);
+      await this._finishAutoLearn(query, primarySearchTerm, sources.slice(0, this.searchConfig.maxSources || 5));
+    }
+    _noSourcesEnabled() {
+      const c = this.searchConfig;
+      return !(c.useWiki || c.useDDG || c.useGeneralWeb);
     }
 
     // --- Спросить пользователя, какое значение слова его интересует ---
@@ -2738,7 +2792,7 @@
       if (name === 'feed') renderFeed();
       if (name === 'ethics') renderEthics();
       if (name === 'topics') renderTopics();
-      if (name === 'net') renderProxyStatus();
+      if (name === 'net') { renderProxyStatus(); renderSearchConfig(); }
     }
     tabHeaders.forEach(b => b.onclick = () => switchTab(b.dataset.tab));
 
@@ -2779,6 +2833,29 @@
       await controller._saveSettings();
       renderProxyStatus();
     };
+
+    // --- Параметры автопоиска (что/где/как искать) ---
+    function renderSearchConfig() {
+      const c = controller.searchConfig;
+      $('#cfgWiki').checked = c.useWiki;
+      $('#cfgDDG').checked = c.useDDG;
+      $('#cfgGeneralWeb').checked = c.useGeneralWeb;
+      $('#cfgMaxSources').value = c.maxSources || 5;
+      $('#cfgSites').value = (c.preferredSites || []).join('\n');
+    }
+    $('#cfgSaveBtn').onclick = async () => {
+      controller.searchConfig = {
+        useWiki: $('#cfgWiki').checked,
+        useDDG: $('#cfgDDG').checked,
+        useGeneralWeb: $('#cfgGeneralWeb').checked,
+        maxSources: Math.max(1, Math.min(10, +$('#cfgMaxSources').value || 5)),
+        preferredSites: $('#cfgSites').value.split('\n').map(s => s.trim()).filter(Boolean)
+      };
+      await controller._saveSettings();
+      await controller.addMessage('bot', '⚙️ Параметры поиска сохранены.');
+      renderMessages(false);
+    };
+    renderSearchConfig();
 
     // --- Мемы / картинки ---
     function renderMemes() {
@@ -2900,6 +2977,11 @@
           renderKB();
         };
         row.appendChild(del);
+        const editBtn = document.createElement('button');
+        editBtn.textContent = '✏️';
+        editBtn.title = 'Редактировать';
+        editBtn.onclick = () => openKbEditor(div, item);
+        row.appendChild(editBtn);
         div.appendChild(row);
         const grow = document.createElement('div');
         grow.className = 'row';
@@ -2920,6 +3002,54 @@
         list.appendChild(div);
       }
       if (!list.children.length) list.innerHTML = '<p class="hint">Ничего не найдено по этим условиям.</p>';
+    }
+    // --- Редактирование сохранённого элемента базы (term/текст/теги) ---
+    function openKbEditor(div, item) {
+      if (div.querySelector('.kb-edit')) return; // уже открыто
+      const wrap = document.createElement('div');
+      wrap.className = 'kb-edit';
+      wrap.style.cssText = 'margin-top:6px;display:flex;flex-direction:column;gap:4px;';
+
+      const termIn = document.createElement('input');
+      termIn.value = item.term;
+      termIn.placeholder = 'термин';
+
+      const textIn = document.createElement('textarea');
+      textIn.value = item.meanings[0] ? item.meanings[0].text : '';
+      textIn.style.cssText = 'width:100%;min-height:60px;';
+      textIn.placeholder = 'текст записи';
+
+      const tagsIn = document.createElement('input');
+      tagsIn.value = (item.meanings[0] && item.meanings[0].tags || []).join(', ');
+      tagsIn.placeholder = 'теги через запятую';
+
+      const btnRow = document.createElement('div');
+      btnRow.className = 'row';
+      const saveBtn = document.createElement('button');
+      saveBtn.textContent = '💾 Сохранить';
+      const cancelBtn = document.createElement('button');
+      cancelBtn.textContent = 'Отмена';
+      saveBtn.onclick = async () => {
+        const newTerm = termIn.value.trim();
+        if (newTerm) item.term = newTerm;
+        if (item.meanings[0]) {
+          item.meanings[0].text = textIn.value.trim();
+          item.meanings[0].tags = tagsIn.value.split(',').map(s => s.trim()).filter(Boolean);
+        }
+        item._tokens = tokenize(item.term + ' ' + item.meanings.map(m => m.label + ' ' + m.text).join(' '));
+        await db.put('knowledge', item);
+        controller.memory._indexTags(item);
+        renderKB();
+      };
+      cancelBtn.onclick = () => renderKB();
+      btnRow.appendChild(saveBtn);
+      btnRow.appendChild(cancelBtn);
+
+      wrap.appendChild(termIn);
+      wrap.appendChild(textIn);
+      wrap.appendChild(tagsIn);
+      wrap.appendChild(btnRow);
+      div.appendChild(wrap);
     }
     $('#kbSearch').oninput = renderKB;
     $('#kbGroupFilter').onchange = renderKB;
@@ -3188,7 +3318,7 @@
       const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'library_v26.json';
+      a.download = 'library_v27.json';
       a.click();
     };
     $('#impBtn').onclick = () => $('#impFile').click();
@@ -3252,17 +3382,18 @@
     const chat = controller.getChat();
     if (!chat.messages || chat.messages.length === 0) {
       await controller.addMessage('bot',
-        '👋 Я — Мультичат ИИ v26 — автономно обучающаяся библиотека со структурой и медиа.\n' +
+        '👋 Я — Мультичат ИИ v27 — автономно обучающаяся библиотека со структурой и медиа.\n' +
         '• Задавай любые вопросы — я ищу по Wikipedia, DuckDuckGo и общему веб-поиску, не только по готовым карточкам.\n' +
         '• Если слово имеет разные значения — я переспрошу, а не угадаю.\n' +
         '• Присылай ссылки 🌐 — я изучу страницы, пополню базу и запомню их разговорный стиль.\n' +
-        '• «Найди на сайте example.com: запрос» — точечный поиск на одном сайте, без сохранения всей страницы. Статус прокси-сети — вкладка 🔌 Сеть (можно подключить свой прокси).\n' +
+        '• «Найди на сайте example.com: запрос» — точечный поиск на одном сайте. Вкладка 🔌 Сеть — статус прокси и какие источники использовать при автопоиске (Wikipedia/DDG/общий веб + список приоритетных сайтов).\n' +
         '• «Изучи переписку: <текст>» или «изучи канал: <ссылка на открытый канал>» — разберу стиль общения и частые темы (без сохранения имён/ников участников).\n' +
         '• «Изучи мою манеру речи [как <имя>]» — уловлю твою манеру прямо из этого диалога; «говори как <имя>» — отвечу в этом стиле.\n' +
         '• «Переведи текст на английский» / «переведи текст с французского на русский» — переведу и сохраню фразу в офлайн-разговорник 🗂 Переводы.\n' +
         '• «Создай группу <имя>» и «в группе <имя>: …» — структурирую базу по темам, чтобы искать точнее.\n' +
         '• «Сохрани пост: текст» или вкладка 📱 Лента — офлайн-копия постов из соцсетей с картинками.\n' +
         '• Картинки 🖼 — анализирую, извлекаю текст и определяю жанр (эвристически); все сохранённые картинки видны на вкладке 🖼 Мемы и отображаются прямо в чате.\n' +
+        '• Вкладка 📚 База → ✏️ у любой записи — можно вручную отредактировать текст/теги, если я что-то понял криво.\n' +
         '• «Проверь мои знания» — устрою короткую викторину по базе.\n' +
         '• «В чём ты не уверен?» — покажу темы с низким доверием и противоречиями.\n' +
         '• «Смежные темы: X» — покажу, что ещё связано с X в моей базе.\n' +
