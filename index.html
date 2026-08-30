@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>🧠 Мультичат ИИ v40 — офлайн-платформа с полноценным веб-поиском (Google, Bing, Serper, SearXNG)</title>
+  <title>🧠 Мультичат ИИ v41 — полностью офлайн-платформа с веб-поиском без ключей и улучшенным RP</title>
   <style>
     /* ===== Глобальные переменные ===== */
     :root {
@@ -411,15 +411,24 @@
       <p class="hint">Команды в чате: «найди на сайте example.com: запрос» — точечный поиск по одному сайту; просто вставь ссылку — бот загрузит страницу целиком и добавит в базу.</p>
 
       <h3>⚙️ Параметры автопоиска</h3>
-      <p class="hint">Что использовать, когда бот сам ищет ответ (autoLearn), и на каких сайтах искать в первую очередь.</p>
+      <p class="hint">Что использовать, когда бот сам ищет ответ (autoLearn). Все источники работают без API-ключей — просто включи нужные.</p>
       <label class="hint row" style="gap:4px;"><input type="checkbox" id="cfgWiki" style="flex:0;" /> Wikipedia</label>
       <label class="hint row" style="gap:4px;"><input type="checkbox" id="cfgDDG" style="flex:0;" /> DuckDuckGo (карточки-ответы)</label>
-      <label class="hint row" style="gap:4px;"><input type="checkbox" id="cfgGeneralWeb" style="flex:0;" /> Общий веб-поиск (весь открытый интернет)</label>
+      <label class="hint row" style="gap:4px;"><input type="checkbox" id="cfgGeneralWeb" style="flex:0;" /> Общий веб-поиск (весь открытый интернет через прокси)</label>
       <div class="row" style="align-items:center;">
         <span class="hint" style="flex:0;">Источников на ответ:</span>
         <input id="cfgMaxSources" type="number" min="1" max="20" style="width:60px;" />
       </div>
       <textarea id="cfgSites" placeholder="Предпочитаемые сайты, по одному на строку (например: ru.wikipedia.org, habr.com) — если заполнено, общий веб-поиск сначала ищет только на них" style="width:100%;min-height:50px;margin-top:4px;"></textarea>
+
+      <h3>🌐 Офлайн-просмотр видео с YouTube, X.com и других сайтов</h3>
+      <p class="hint">Бот может сохранять контент из соцсетей и видеохостингов для офлайн-просмотра. Для этого просто вставь ссылку в чат — бот попытается сохранить содержимое.</p>
+      <ul class="hint" style="padding-left:18px;margin:6px 0;">
+        <li><b>YouTube</b>: сохраняет карточку с названием, автором и превью; само видео можно смотреть только на YouTube (правила платформы).</li>
+        <li><b>X.com (Twitter), VK, Telegram и др.</b>: если страница доступна без входа, бот сохранит текст поста и метаданные для офлайн-чтения.</li>
+        <li><b>Любые другие сайты</b>: вставь ссылку — бот загрузит текст страницы и сохранит в базу знаний.</li>
+      </ul>
+      <p class="hint">Для полного офлайн-видео используй кнопку 🎬 и загружай свои видеофайлы — они хранятся целиком в браузере и воспроизводятся без интернета.</p>
       
       <h3>📴 Офлайн-режим</h3>
       <p class="hint">Один рубильник на всё: включи, если интернета нет совсем (а не просто плохой) — ни одна функция даже не попытается выйти в сеть, никаких зависаний на таймаутах прокси. Всё, что уже сохранено — база знаний, RP, картинки, видео, переводы из разговорника, — работает как обычно, это просто офлайн-библиотека и остаётся ею.</p>
@@ -1392,15 +1401,24 @@
       // Три источника реплики: шаблон (по умолчанию) → дословная заученная фраза → своя
       // марковская модель (генерирует НОВОЕ сочетание слов из того же материала, не готовую
       // фразу). Обучаем модель прямо сейчас, на лету — корпус маленький, это дёшево.
+      // Улучшенная логика RP: чем больше диалогов, тем разнообразнее ответы.
       if (!isOpening) {
         const corpusText = learnedStyles.map(s => s.meanings[0].text.split(' | ').join('. ')).join(' ') + '. ' + (character.desc || '');
         const roll = Math.random();
-        if (learnedPhrase && roll < 0.3) {
+        
+        // Шанс использовать заученную фразу растёт с количеством ходов (персонаж "вспоминает" себя)
+        const phraseChance = 0.25 + Math.min(0.15, character.turns * 0.005);
+        // Шанс использовать марковскую модель тоже растёт (персонаж "учится говорить")
+        const markovChance = 0.50 + Math.min(0.20, character.turns * 0.008);
+        
+        if (learnedPhrase && roll < phraseChance) {
           line = character.name + ': "' + learnedPhrase + '"';
-        } else if (roll < 0.55 && toks(corpusText).length >= 8) {
+        } else if (roll < markovChance && toks(corpusText).length >= 8) {
           const model = new MarkovModel(2);
           model.train(corpusText);
-          const generated = model.generate(16);
+          // Увеличиваем длину генерируемой фразы с опытом персонажа
+          const maxWords = 14 + Math.min(12, character.turns * 0.3);
+          const generated = model.generate(maxWords);
           if (generated && generated.split(/\s+/).length >= 4) {
             line = character.name + ' (своими словами): "' + generated + (/[.!?]$/.test(generated) ? '' : '…') + '"';
           }
@@ -2852,12 +2870,18 @@
       // 1c-3. Если активен режим RP
       if (chat.ctx && chat.ctx.rp && chat.ctx.rp.active) { await this.rpReply(chat, text); return; }
 
-      // ---- ВИДЕО: локальный офлайн-файл + честная карточка для YouTube-ссылок ----
-      // (сам файл прикрепляется кнопкой 🎬 в чате — см. analyzeVideo; здесь только
-      // перехват прямых YouTube-ссылок, чтобы не улетать в общий загрузчик страниц)
+      // ---- ВИДЕО И СОЦСЕТИ: YouTube, X.com (Twitter), VK, Telegram и другие ----
+      // Бот перехватывает ссылки на популярные платформы и пытается сохранить контент для офлайн-просмотра
       const ytMatch = text.match(/https?:\/\/(?:www\.)?(?:youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)[^\s]+/i);
       if (ytMatch) {
         await this.saveYoutubeRef(ytMatch[0]);
+        return;
+      }
+      
+      // Ссылки на X.com (Twitter), VK, Telegram и другие соцсети/сайты — пробуем сохранить текст страницы
+      const socialMatch = text.match(/https?:\/\/(?:www\.)?(x\.com|twitter\.com|vk\.com|t\.me|telegram\.me|[a-z0-9.-]+\.[a-z]{2,})\/[^\s]+/i);
+      if (socialMatch && !ytMatch) {
+        await this.doLearnUrl(socialMatch[0]);
         return;
       }
 
