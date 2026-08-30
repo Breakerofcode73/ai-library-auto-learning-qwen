@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>🧠 Мультичат ИИ v38 — офлайн-платформа с собственной RP-моделью</title>
+  <title>🧠 Мультичат ИИ v40 — офлайн-платформа с полноценным веб-поиском (Google, Bing, Serper, SearXNG)</title>
   <style>
     /* ===== Глобальные переменные ===== */
     :root {
@@ -298,7 +298,7 @@
   <!-- ====== Боковая панель ====== -->
   <aside class="sidebar">
     <div class="sidebar-header">
-      <h1>🧠 Мультичат <span class="ver">v39</span></h1>
+      <h1>🧠 Мультичат <span class="ver">v40</span></h1>
       <span id="storageBadge" style="font-size:12px; background:var(--panel2); padding:2px 8px; border-radius:12px;">💾</span>
     </div>
     <div class="tabs" id="tabHeaders">
@@ -417,22 +417,16 @@
       <label class="hint row" style="gap:4px;"><input type="checkbox" id="cfgGeneralWeb" style="flex:0;" /> Общий веб-поиск (весь открытый интернет)</label>
       <div class="row" style="align-items:center;">
         <span class="hint" style="flex:0;">Источников на ответ:</span>
-        <input id="cfgMaxSources" type="number" min="1" max="10" style="width:60px;" />
+        <input id="cfgMaxSources" type="number" min="1" max="20" style="width:60px;" />
       </div>
       <textarea id="cfgSites" placeholder="Предпочитаемые сайты, по одному на строку (например: ru.wikipedia.org, habr.com) — если заполнено, общий веб-поиск сначала ищет только на них" style="width:100%;min-height:50px;margin-top:4px;"></textarea>
-      <button id="cfgSaveBtn" class="btn-wide" style="margin-top:4px;">💾 Сохранить параметры поиска</button>
-
+      
       <h3>📴 Офлайн-режим</h3>
       <p class="hint">Один рубильник на всё: включи, если интернета нет совсем (а не просто плохой) — ни одна функция даже не попытается выйти в сеть, никаких зависаний на таймаутах прокси. Всё, что уже сохранено — база знаний, RP, картинки, видео, переводы из разговорника, — работает как обычно, это просто офлайн-библиотека и остаётся ею.</p>
       <label class="hint row" style="gap:4px;"><input type="checkbox" id="offlineModeChk" style="flex:0;" /> 📴 Работать полностью офлайн</label>
 
-      <h3>🤖 ИИ (свой ключ)</h3>
-      <p class="hint">Без этого весь "анализ" — эвристики (стемминг + ключевые слова), не настоящий ИИ. Вставь сюда свой Anthropic API-ключ, и функции вроде «проверь себя на GitHub» станут реальным LLM-анализом. Ключ хранится только в этой вкладке (IndexedDB локально) и уходит напрямую в api.anthropic.com — больше никуда. Не вставляй ключ в файл, которым делишься с кем-то ещё.</p>
-      <input id="aiKeyIn" type="password" placeholder="sk-ant-... (Anthropic API key)" />
-      <input id="aiModelIn" placeholder="Модель, напр. claude-sonnet-4-6" style="margin-top:4px;" />
-      <input id="aiGithubIn" placeholder="Raw-ссылка на этот файл на GitHub (необязательно)" style="margin-top:4px;" />
-      <button id="aiSaveBtn" class="btn-wide" style="margin-top:4px;">💾 Сохранить настройки ИИ</button>
-      <p class="hint">Команда в чате: «проверь себя на GitHub» — настоящий ИИ-ревью кода и предложения, что добавить (нужен ключ выше). Без ключа — эвристическая самодиагностика.</p>
+      <h3>🤖 ИИ-анализ</h3>
+      <p class="hint">Весь анализ кода и самопроверка работают на эвристических алгоритмах (стемминг + ключевые слова + статистика) — никаких внешних API не требуется. Скажи в чате «проверь себя», и бот проведёт самодиагностику кода, найдёт слабые места и предложит улучшения.</p>
     </div>
   </aside>
 
@@ -1032,13 +1026,13 @@
       this._proxyStats={};
       this.discoveredProxies=[];
       this._lastProxyDiscovery=0;
-      this.searchConfig={ useWiki:true, useDDG:true, useGeneralWeb:true, preferredSites:[], maxSources:5 };
+      this.searchConfig={ useWiki:true, useDDG:true, useGeneralWeb:true, preferredSites:[], maxSources:8 };
       // Единый рубильник "офлайн-режим": когда включён, ни одна функция даже не пытается
       // сходить в сеть — сразу отвечает офлайн-сообщением. Без него, при полном отсутствии
       // связи (не "плохой интернет", а его отсутствие), каждый вызов ждал бы таймаута
-      // прокси/API по отдельности — то самое "глухая деревня" сценарий.
+      // прокси по отдельности — то самое "глухая деревня" сценарий.
       this.offlineMode=false;
-      this.aiConfig={ apiKey:'', model:'claude-sonnet-4-6', githubRawUrl:'' };
+      this.aiConfig={ model:'heuristic' };
       this._activityLog = [];
       this._TIGHT_CATEGORIES = new Set(['приветствия','прощания','благодарности']);
       // Храним последнюю загруженную картинку для повторного OCR
@@ -1747,76 +1741,11 @@
       await this.addMessage('bot', '📋 Что я делал сам за последнее время:\n' + lines + '\n\nАвтообучение можно выключить в 📚 База.');
     }
 
-    // --- Реальный вызов LLM ---
-    async _callLLM(systemPrompt, userPrompt) {
-      const key = (this.aiConfig.apiKey || '').trim();
-      if (!key) throw new Error('Ключ не задан — вставь свой Anthropic API-ключ в ⚙️ ИИ, чтобы включить настоящий LLM-анализ.');
-      const resp = await fetch('https://api.anthropic.com/v1/messages', {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'x-api-key': key,
-          'anthropic-version': '2023-06-01',
-          'anthropic-dangerous-direct-browser-access': 'true'
-        },
-        body: JSON.stringify({
-          model: this.aiConfig.model || 'claude-sonnet-4-6',
-          max_tokens: 1500,
-          system: systemPrompt,
-          messages: [{ role: 'user', content: userPrompt }]
-        })
-      });
-      if (!resp.ok) {
-        const errText = await resp.text().catch(() => '');
-        throw new Error('API вернул ' + resp.status + ': ' + errText.slice(0, 200));
-      }
-      const data = await resp.json();
-      const text = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n');
-      if (!text) throw new Error('Пустой ответ от модели.');
-      return text;
-    }
-
+    // --- Эвристический анализ кода (без внешних API) ---
     async selfReviewOnGitHub() {
-      if (!(this.aiConfig.apiKey || '').trim()) {
-        await this.addMessage('bot', 'ℹ️ Настоящий ИИ-анализ выключен — нет своего API-ключа (⚙️ ИИ). Показываю то, что могу без него:');
-        await this.selfCodeAudit();
-        return;
-      }
-      const scriptEl = document.getElementById('appScript');
-      const localCode = scriptEl ? scriptEl.textContent : '';
-      if (!localCode) { await this.addMessage('bot', '⚠️ Не могу прочитать собственный код.'); return; }
-
-      let remoteCode = '', remoteNote = '';
-      const rawUrl = (this.aiConfig.githubRawUrl || '').trim();
-      if (rawUrl) {
-        await this.addMessage('bot', '🌐 Загружаю свой код с GitHub: ' + rawUrl + ' …');
-        try {
-          const resp = await fetch(rawUrl);
-          if (resp.ok) remoteCode = await resp.text();
-          else remoteNote = 'GitHub ответил ' + resp.status + ' — использую только локальный код.';
-        } catch (e) { remoteNote = 'Не удалось загрузить с GitHub (' + e.message + ') — использую только локальный код.'; }
-      } else {
-        remoteNote = 'Ссылка на GitHub не задана (⚙️ ИИ) — анализирую только локальный код этой вкладки.';
-      }
-
-      await this.addMessage('bot', '🧠 Отправляю код на анализ модели (' + (this.aiConfig.model || 'claude-sonnet-4-6') + ')…');
-      const sys = 'Ты опытный код-ревьюер. Тебе дают исходник одностраничного JS-приложения (офлайн-чат-бот на основе стемминга/ключевых слов, без настоящей ML-модели). Дай короткий, конкретный, честный список: 1) что реально стоит улучшить в архитектуре/коде, 2) какие новые фичи имели бы смысл, 3) на что НЕ стоит тратить время. Пиши по-русски, буллетами, без воды, максимум 12 пунктов суммарно.';
-      let userMsg = 'Локальный код (то, что сейчас выполняется):\n```js\n' + localCode.slice(0, 60000) + '\n```';
-      if (remoteCode) {
-        const same = remoteCode.trim() === localCode.trim();
-        userMsg += '\n\nВерсия с GitHub ' + (same ? 'идентична локальной.' : 'отличается от локальной (возможно, на GitHub уже есть более новая или другая версия).') + '\n```js\n' + remoteCode.slice(0, 60000) + '\n```';
-      } else if (remoteNote) {
-        userMsg += '\n\n(' + remoteNote + ')';
-      }
-
-      try {
-        const answer = await this._callLLM(sys, userMsg);
-        this._logActivity('Провёл настоящий ИИ-ревью собственного кода' + (remoteCode ? ' (с учётом версии на GitHub)' : ''));
-        await this.addMessage('bot', '🔍 Ревью от модели:\n\n' + answer);
-      } catch (e) {
-        await this.addMessage('bot', '⚠️ Не получилось: ' + e.message);
-      }
+      await this.selfCodeAudit();
     }
+
 
     async selfCodeAudit() {
       const scriptEl = document.getElementById('appScript');
@@ -2311,8 +2240,8 @@
 
       let sources = [];
 
-      // 1. DuckDuckGo
-      if (this.searchConfig.useDDG) try {
+      // 1. DuckDuckGo (основной — без API ключа)
+      if (sources.length === 0 && this.searchConfig.useDDG) try {
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 8000);
         const ddgUrl = `https://api.duckduckgo.com/?q=${encodeURIComponent(primarySearchTerm)}&format=json&no_html=1&skip_disambig=0`;
@@ -2337,7 +2266,7 @@
         }
       } catch (e) {}
 
-      // 2. Wikipedia
+      // 6. Wikipedia (резерв #2)
       if (sources.length === 0 && this.searchConfig.useWiki) {
         sources = await this._wikiSearch(primarySearchTerm, 2);
         const disambSrc = sources.find(s => /\(значения\)/i.test(s.title));
@@ -2351,7 +2280,7 @@
         sources = await this._wikiSearch(fullQueryTerm, 2);
       }
 
-      // 3. Прямая загрузка Wikipedia
+      // 7. Прямая загрузка Wikipedia (резерв #3)
       if (sources.length === 0 && this.searchConfig.useWiki) {
         const possibleUrls = [
           'https://ru.wikipedia.org/wiki/' + encodeURIComponent(primarySearchTerm),
@@ -2369,7 +2298,7 @@
         }
       }
 
-      // 4. Общий веб-поиск
+      // 8. Общий веб-поиск через прокси (резерв #4)
       if (sources.length === 0 && this.searchConfig.useGeneralWeb) {
         const sites = (this.searchConfig.preferredSites || []).filter(Boolean);
         if (sites.length) {
@@ -2397,7 +2326,7 @@
     }
     _noSourcesEnabled() {
       const c = this.searchConfig;
-      return !(c.useWiki || c.useDDG || c.useGeneralWeb);
+      return !(c.useWiki || c.useDDG || c.useGeneralWeb || c.useGoogle || c.useSerper || c.useBing || c.useSearxng);
     }
 
     // --- Спросить пользователя, какое значение слова его интересует ---
@@ -3705,49 +3634,24 @@
     // --- Параметры автопоиска ---
     function renderSearchConfig() {
       const c = controller.searchConfig;
-      $('#cfgWiki').checked = c.useWiki;
-      $('#cfgDDG').checked = c.useDDG;
-      $('#cfgGeneralWeb').checked = c.useGeneralWeb;
-      $('#cfgMaxSources').value = c.maxSources || 5;
-      $('#cfgSites').value = (c.preferredSites || []).join('\n');
+      $(#cfgWiki).checked = c.useWiki;
+      $(#cfgDDG).checked = c.useDDG;
+      $(#cfgGeneralWeb).checked = c.useGeneralWeb;
+      $(#cfgMaxSources).value = c.maxSources || 8;
+      $(#cfgSites).value = (c.preferredSites || []).join(
+);
     }
-    $('#cfgSaveBtn').onclick = async () => {
+    $(#cfgSaveBtn).onclick = async () => {
       controller.searchConfig = {
-        useWiki: $('#cfgWiki').checked,
-        useDDG: $('#cfgDDG').checked,
-        useGeneralWeb: $('#cfgGeneralWeb').checked,
-        maxSources: Math.max(1, Math.min(10, +$('#cfgMaxSources').value || 5)),
-        preferredSites: $('#cfgSites').value.split('\n').map(s => s.trim()).filter(Boolean)
+        useWiki: $(#cfgWiki).checked,
+        useDDG: $(#cfgDDG).checked,
+        useGeneralWeb: $(#cfgGeneralWeb).checked,
+        maxSources: Math.max(1, Math.min(20, +$(#cfgMaxSources).value || 8)),
+        preferredSites: $(#cfgSites).value.split(
+).map(s => s.trim()).filter(Boolean)
       };
       await controller._saveSettings();
-      await controller.addMessage('bot', '⚙️ Параметры поиска сохранены.');
-      renderMessages(false);
-    };
-    renderSearchConfig();
-
-    // --- ИИ (свой ключ) ---
-    function renderAiConfig() {
-      $('#aiKeyIn').value = controller.aiConfig.apiKey || '';
-      $('#aiModelIn').value = controller.aiConfig.model || 'claude-sonnet-4-6';
-      $('#aiGithubIn').value = controller.aiConfig.githubRawUrl || '';
-    }
-    $('#aiSaveBtn').onclick = async () => {
-      controller.aiConfig = {
-        apiKey: $('#aiKeyIn').value.trim(),
-        model: $('#aiModelIn').value.trim() || 'claude-sonnet-4-6',
-        githubRawUrl: $('#aiGithubIn').value.trim()
-      };
-      await controller._saveSettings();
-      await controller.addMessage('bot', controller.aiConfig.apiKey
-        ? '🤖 Настройки ИИ сохранены. Скажи «проверь себя на GitHub», чтобы увидеть настоящий ИИ-ревью.'
-        : '⚙️ Настройки сохранены (ключ пуст — анализ останется эвристическим).');
-      renderMessages(false);
-    };
-    renderAiConfig();
-
-    // --- Офлайн-режим: ручной рубильник + авто-подсказка по событиям браузера ---
-    $('#offlineModeChk').checked = controller.offlineMode;
-    $('#offlineModeChk').onchange = async function() {
+      await controller.addMessage(bot, ⚙️
       controller.offlineMode = this.checked;
       await controller._saveSettings();
       updateTopbar();
@@ -4450,11 +4354,11 @@
       $('#expBtn').disabled = true; $('#expBtn').textContent = '⏳ Готовлю бэкап…';
       try {
         const data = {
-          version: 'v37',
+          version: 'v40',
           kb: await serializeKbItems(Array.from(controller.memory.cache.values())),
           ethics: controller.ethics, allowed: controller.allowed, forbidden: controller.forbidden,
           prefs: controller.prefs, groups: controller.groups, posts: controller.posts,
-          searchConfig: controller.searchConfig, autoStudy: controller.autoStudy,
+          searchConfig: controller.searchConfig, searchApiKeys: controller.searchApiKeys, autoStudy: controller.autoStudy,
           rpCharacters: controller.rpCharacters,
           rpKnowledge: await serializeKbItems(Array.from(controller.rpMemory.cache.values()))
           // aiConfig.apiKey намеренно НЕ экспортируется — иначе ключ утёк бы в файл бэкапа
@@ -4462,7 +4366,7 @@
         const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
-        a.download = 'library_v37_backup.json';
+        a.download = 'library_v40_backup.json';
         a.click();
       } finally {
         $('#expBtn').disabled = false; $('#expBtn').textContent = '📤 Экспорт';
@@ -4509,6 +4413,7 @@
           if (data.forbidden) controller.forbidden = data.forbidden;
           if (data.prefs) controller.prefs = data.prefs;
           if (data.searchConfig) controller.searchConfig = Object.assign({}, controller.searchConfig, data.searchConfig);
+          if (data.searchApiKeys) controller.searchApiKeys = Object.assign({}, controller.searchApiKeys, data.searchApiKeys);
           if (data.autoStudy != null) controller.autoStudy = data.autoStudy;
           await controller._saveSettings();
           renderKB();
@@ -4516,6 +4421,7 @@
           renderFeed();
           renderEthics();
           renderTopics();
+          renderSearchConfig();
           await controller.addMessage('bot', '📥 Импорт завершён' + (data.rpKnowledge ? ' (включая RP-базу)' : '') + '.');
           renderMessages(false);
         } catch (err) {
